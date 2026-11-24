@@ -33,10 +33,13 @@ object CameraFrames {
         return out
     }
 
-    /** The luma plane of a YUV image, tightly packed (width x height). */
-    fun luma(img: Image): ByteArray {
+    /**
+     * The luma plane of a YUV image, tightly packed (width x height), into [reuse] when it has the right size (the live
+     * preview reads ~10 frames a second: one buffer instead of 1,2 MB of garbage per frame).
+     */
+    fun luma(img: Image, reuse: ByteArray? = null): ByteArray {
         val pl = img.planes[0]; val buf = pl.buffer; val w = img.width; val h = img.height
-        val out = ByteArray(w * h)
+        val out = reuse?.takeIf { it.size == w * h } ?: ByteArray(w * h)
         if (pl.pixelStride == 1 && pl.rowStride == w) { buf.rewind(); buf.get(out, 0, w * h); return out }
         if (pl.pixelStride == 1) {
             for (y in 0 until h) { buf.position(y * pl.rowStride); buf.get(out, y * w, w) }

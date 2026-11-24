@@ -38,6 +38,8 @@ class ScanCamera(private val ctx: Context, private val reader: ResiReader, priva
     interface Callback {
         fun onReady(hasTorch: Boolean)
         fun onStep(step: ScanStep)
+        /** Several numbers fit (or none did and the courier asked): reading stops until [resume]. */
+        fun onChoose(choices: List<Choice>)
         fun onDark(dark: Boolean)
         fun onError(msg: String)
     }
@@ -107,8 +109,11 @@ class ScanCamera(private val ctx: Context, private val reader: ResiReader, priva
 
     fun torch(on: Boolean) { runCatching { camera?.cameraControl?.enableTorch(on) } }
 
-    /** Stops reading frames (the number is taken); the preview stays until [close]. */
+    /** Stops reading frames (the number is taken, or the courier chooses); the preview stays until [close]. */
     fun stop() { done = true }
+
+    /** Reads again from scratch (after Scan ulang). */
+    fun resume() { reader.reset(); done = false }
 
     fun close() {
         closed = true
@@ -141,6 +146,7 @@ class ScanCamera(private val ctx: Context, private val reader: ResiReader, priva
             val step = reader.offer(seen, System.currentTimeMillis())
             if (step.resi != null) done = true
             cb.onStep(step)
+            if (step.hint == Hint.CHOOSE) { done = true; cb.onChoose(step.choices) }
         }.addOnFailureListener(main) { e ->
             // a frame now and then may fail; every frame failing means the reader itself cannot run
             if (++failures == 30 && !closed) cb.onError("Pembaca barcode tidak jalan (${e.message ?: e.javaClass.simpleName}). Ketik nomor resi.")

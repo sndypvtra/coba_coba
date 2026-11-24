@@ -46,6 +46,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import id.ukuraja.app.scan.Hint
+import id.ukuraja.app.scan.Choice
+import id.ukuraja.app.data.ResiRule
+import androidx.compose.foundation.border
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import id.ukuraja.app.scan.ResiReader
 import id.ukuraja.app.scan.ScanCamera
 import id.ukuraja.app.scan.ScanStep
@@ -57,7 +64,11 @@ import kotlin.math.min
 /** The label scanner: point the window at the resi's barcode; it is read, confirmed with a beep, and measuring starts. */
 @Composable
 fun ScanScreen(model: AppModel, activity: Activity) {
-    CameraPermission(model, activity) { LiveScanner(model) }
+    CameraPermission(model, activity) {
+        IdlePause(SCAN_IDLE_MS, null, "Scan dijeda supaya HP tidak panas dan baterai awet. Ketuk Lanjut untuk scan lagi.", onBack = { model.back() }) {
+            LiveScanner(model)
+        }
+    }
 }
 
 @Composable
@@ -74,10 +85,14 @@ private fun LiveScanner(model: AppModel) {
     val dark by darkState
     var error by remember { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
+    // the label's numbers to choose from (several fit the resi format, or none does), the camera paused meanwhile
+    var choosing by remember { mutableStateOf<List<Choice>?>(null) }
+    val rule = remember { ResiRule.of(model.store.settings.value) }
     val cam = remember {
-        ScanCamera(ctx, ResiReader(), object : ScanCamera.Callback {
+        ScanCamera(ctx, ResiReader(rule = rule), object : ScanCamera.Callback {
             override fun onReady(hasTorch: Boolean) { ready = true; torchAvailable = hasTorch }
             override fun onStep(step: ScanStep) { stepState.value = step }
+            override fun onChoose(choices: List<Choice>) { choosing = choices }
             override fun onDark(dark: Boolean) { darkState.value = dark }
             override fun onError(msg: String) { error = msg }
         })
@@ -94,11 +109,17 @@ private fun LiveScanner(model: AppModel) {
         cam.close()
         model.openResi(resi)
     }
-    ScanChrome(step, ready, torchAvailable, torch, dark, error,
+    fun take(value: String) {
+        choosing = null
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); beep()
+        cam.close(); model.openResi(value)
+    }
+    ScanChrome(step, ready, torchAvailable, torch, dark, error, rule,
         onBack = { model.back() },
         onTorch = { torch = !torch; cam.torch(torch) },
         onType = { typing = true },
-        onGuide = { model.go(Screen.Guide(GuidePages.SCAN)) }) {
+        onGuide = { model.go(Screen.Guide(GuidePages.SCAN)) },
+        onChoose = { cam.stop(); choosing = step.choices }) {
         AndroidView(factory = { c ->
             PreviewView(c).apply {
                 scaleType = PreviewView.ScaleType.FIT_CENTER
@@ -107,8 +128,45 @@ private fun LiveScanner(model: AppModel) {
             }
         }, modifier = Modifier.fillMaxSize())
     }
-    if (typing) ResiDialog(onDismiss = { typing = false }) { typing = false; cam.close(); model.openResi(it) }
+    if (typing) ResiDialog(rule, onDismiss = { typing = false }) { typing = false; cam.close(); model.openResi(it) }
+    choosing?.let { list -> ResiChoiceDialog(list, rule, onPick = ::take, onRescan = { choosing = null; cam.resume() }) }
 }
+
+/** The numbers to choose from, with the reason each one is or is not a resi. */
+@Composable
+internal fun ResiChoiceList(choices: List<Choice>, rule: ResiRule?, onPick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T(if (choices.count { it.fits } > 1) "Ada beberapa nomor yang cocok format resi di label ini. Pilih yang sama dengan nomor resi di label."
+          else "Barcode yang terbaca tidak cocok format resi" + (rule?.let { " (${it.describe()})" } ?: "") + ". Pilih jika memang resinya, atau scan ulang.",
+            13.sp, color = C.t2)
+        choices.forEach { c ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.5.dp, if (c.fits) C.green else C.line, RoundedCornerShape(12.dp))
+                .clickable { onPick(c.value) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T(c.value, 16.sp, FontWeight.Bold, maxLines = 1)
+                    T(ResiReader.formatName(c.format) + " · " + (if (c.fits) "cocok format resi" else (c.why ?: "bukan format resi")), 12.sp,
+                        color = if (c.fits) C.green else C.amber)
+                }
+                Sym(if (c.fits) "check_circle" else "warning", 20.dp, if (c.fits) C.green else C.amber, filled = true)
+            }
+        }
+    }
+}
+
+/**
+ * The label's numbers, the ones that fit the resi format first, each with its barcode type and why it is not a resi
+ * when it is not one. Tapping one takes it; Scan ulang goes back to the camera.
+ */
+@Composable
+internal fun ResiChoiceDialog(choices: List<Choice>, rule: ResiRule?, onPick: (String) -> Unit, onRescan: () -> Unit) {
+    AlertDialog(onDismissRequest = onRescan,
+        title = { T("Pilih nomor resi", 18.sp, FontWeight.SemiBold) },
+        text = { ResiChoiceList(choices, rule, onPick) },
+        confirmButton = { TextButton(onClick = onRescan) { T("Scan ulang", weight = FontWeight.SemiBold, color = C.brand) } })
+}
+
+/** The scanner closes the camera after this long without a touch. */
+const val SCAN_IDLE_MS = 60_000L
 
 /** A short scanner beep; silent where the phone cannot make one. */
 private fun beep() {
@@ -121,8 +179,9 @@ private fun beep() {
 
 /** The scanner screen around its preview (also drawn by the screenshot test with a still picture). */
 @Composable
-internal fun ScanChrome(step: ScanStep, ready: Boolean, hasTorch: Boolean, torch: Boolean, dark: Boolean, error: String?,
-                        onBack: () -> Unit, onTorch: () -> Unit, onType: () -> Unit, onGuide: () -> Unit, preview: @Composable () -> Unit) {
+internal fun ScanChrome(step: ScanStep, ready: Boolean, hasTorch: Boolean, torch: Boolean, dark: Boolean, error: String?, rule: ResiRule?,
+                        onBack: () -> Unit, onTorch: () -> Unit, onType: () -> Unit, onGuide: () -> Unit, onChoose: () -> Unit,
+                        preview: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Scan resi", "Barcode garis di label paket", onBack = onBack) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onGuide), contentAlignment = Alignment.Center) { Sym("help", 22.dp, C.ink) }
@@ -143,28 +202,38 @@ internal fun ScanChrome(step: ScanStep, ready: Boolean, hasTorch: Boolean, torch
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (error != null) Banner(error, C.redL, C.red, "error") else ScanHint(step, ready)
+            if (error != null) Banner(error, C.redL, C.red, "error") else ScanHint(step, ready, rule, onChoose)
             SecondaryButton("Ketik resi", "keyboard", Modifier.fillMaxWidth(), onClick = onType)
         }
     }
 }
 
 @Composable
-private fun ScanHint(step: ScanStep, ready: Boolean) {
+private fun ScanHint(step: ScanStep, ready: Boolean, rule: ResiRule?, onChoose: () -> Unit) {
     val done = step.resi != null
+    val notResi = step.hint == Hint.NOT_RESI
     val (icon, text) = when {
         done -> "check_circle" to "Terbaca: ${step.resi}"
         !ready -> "photo_camera" to "Menyalakan kamera…"
-        step.hint == Hint.HOLD -> "timer" to "Tahan sebentar, membaca ulang…"
+        notResi -> "warning" to "Barcode terbaca bukan format resi"
+        step.hint == Hint.HOLD -> "timer" to "Tahan sebentar, membaca…"
         step.hint == Hint.MOVE_INTO_WINDOW -> "open_with" to "Geser HP: barcode resi harus di dalam kotak"
         else -> "barcode_scanner" to "Arahkan kotak ke barcode resi"
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (done) C.greenL else Color.White).padding(14.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(when { done -> C.greenL; notResi -> C.amberL; else -> Color.White }).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Sym(icon, 22.dp, if (done) C.green else C.brand, filled = done)
+        Sym(icon, 22.dp, when { done -> C.green; notResi -> C.amber; else -> C.brand }, filled = done || notResi)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            T(text, 14.5.sp, FontWeight.SemiBold, if (done) C.green else C.ink, maxLines = 2)
-            if (!done) T("Jarak 10–25 cm. Kode QR tidak dibaca. Tidak terbaca? Nyalakan senter atau ketik resi.", 12.5.sp, color = C.t2)
+            T(text, 14.5.sp, FontWeight.SemiBold, when { done -> C.green; notResi -> C.amber; else -> C.ink }, maxLines = 2)
+            when {
+                done -> Unit
+                notResi -> {
+                    T("Resi: ${rule?.describe() ?: "-"}. Arahkan ke barcode resi, atau pilih dari yang terbaca.", 12.5.sp, color = C.t2)
+                    Spacer(Modifier.height(6.dp))
+                    Chip("Pilih dari ${step.choices.size} barcode terbaca", Tone.WARN, "touch_app", onChoose)
+                }
+                else -> T((rule?.let { "Resi: ${it.describe()}. " } ?: "") + "Jarak 10–25 cm. Kode QR tidak dibaca. Gelap? Nyalakan senter.", 12.5.sp, color = C.t2)
+            }
         }
     }
 }
@@ -178,8 +247,10 @@ private fun DrawScope.scanOverlay(step: ScanStep, w: Window, t: Float) {
         addRect(win)
     }
     drawPath(dim, Color.Black.copy(alpha = 0.45f))
-    val found = step.target != null
-    val corner = if (found) C.live else Color.White
+    // green only for the number taken; a code being read is white, one that is not a resi orange
+    val done = step.resi != null
+    val found = done
+    val corner = if (done) C.live else Color.White
     // the corners just outside the window's edge, so nothing of the dimmed area shows between them
     val l = 26.dp.toPx(); val sw = 4.dp.toPx(); val o = sw / 2
     for ((x, y, dx, dy) in listOf(listOf(win.left - o, win.top - o, 1f, 1f), listOf(win.right + o, win.top - o, -1f, 1f),
@@ -194,7 +265,7 @@ private fun DrawScope.scanOverlay(step: ScanStep, w: Window, t: Float) {
         drawLine(C.brand, Offset(win.left + 12.dp.toPx(), y), Offset(win.right - 12.dp.toPx(), y), 2.dp.toPx())
     }
     step.others.forEach { box(it, Color.White.copy(alpha = 0.7f), 2.dp.toPx()) }
-    step.target?.let { box(it, C.live, 3.dp.toPx()) }
+    step.target?.let { box(it, when { done -> C.live; step.hint == Hint.NOT_RESI -> C.warn; else -> Color.White }, 3.dp.toPx()) }
 }
 
 private fun DrawScope.box(s: Seen, color: Color, width: Float) {

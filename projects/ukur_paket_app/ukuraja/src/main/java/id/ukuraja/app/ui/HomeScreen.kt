@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.ukuraja.app.data.id
+import id.ukuraja.app.data.ResiRule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,7 +63,7 @@ fun HomeScreen(model: AppModel, activity: Activity) {
             }
             Chip("Panduan ukur", Tone.GREY, "menu_book") { model.go(Screen.Guide()) }
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 16.dp)) {
             item {
                 Card(highlight = true) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,9 +88,11 @@ fun HomeScreen(model: AppModel, activity: Activity) {
                     SecondaryButton("Ketik Resi", "keyboard", Modifier.fillMaxWidth()) { typing = true }
                 }
             }
-            if (!settings.guideSeen) item { GuideTip { model.go(Screen.Guide()) } }
+            model.lastExit?.let { e -> item { Spacer(Modifier.height(12.dp)); ExitNotice(e, onShare = { model.shareDiagnostics(activity) }, onClose = { model.lastExit = null }) } }
+            model.storageWarning?.let { w -> item { Spacer(Modifier.height(12.dp)); Banner(w, C.redL, C.red, "warning") } }
+            if (!settings.guideSeen) item { Spacer(Modifier.height(12.dp)); GuideTip { model.go(Screen.Guide()) } }
             item {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
                     T("Hari ini", 18.sp, FontWeight.Bold, modifier = Modifier.weight(1f))
                     T(SimpleDateFormat("EEEE, d MMM", ID_LOCALE).format(Date()), 12.5.sp, color = C.t2)
@@ -98,6 +102,7 @@ fun HomeScreen(model: AppModel, activity: Activity) {
                     today.filter { !it.atHub }.sumOf { it.chargedKg }.let { if (it > 0) " · total berat tagih ${it.id(2)} kg" else "" }, 13.sp, color = C.t2)
             }
             if (today.isEmpty()) item {
+                Spacer(Modifier.height(12.dp))
                 Card {
                     Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         IconTile("inventory_2", C.t3, Color(0xFFEEF1F5), 56.dp)
@@ -106,27 +111,47 @@ fun HomeScreen(model: AppModel, activity: Activity) {
                         T("Hasil ukur hari ini muncul di sini", 12.5.sp, color = C.t2)
                     }
                 }
-            } else item {
-                Card(padding = 6.dp) {
-                    today.forEachIndexed { i, m ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { model.go(Screen.Detail(m.id)) }.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Photo(m.photo, Modifier.size(40.dp, 54.dp).clip(RoundedCornerShape(8.dp)), sample = 4)
-                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                T(m.resi, 14.sp, FontWeight.SemiBold, maxLines = 1)
-                                T((if (m.atHub) m.note ?: m.dims() else m.dims() + " · ${m.chargedKg.id(2)} kg") + " · " +
-                                    SimpleDateFormat("HH:mm", ID_LOCALE).format(Date(m.createdAt)), 12.5.sp, color = C.t2, maxLines = 1)
-                            }
-                            StatusChip(m)
+            } else itemsIndexed(today, key = { _, m -> m.id }) { i, m ->
+                // one row per item: the list builds (and decodes the photo of) only the rows on screen
+                val first = i == 0; val last = i == today.lastIndex
+                val shape = RoundedCornerShape(topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp,
+                    bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp)
+                if (first) Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).padding(horizontal = 6.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable { model.go(Screen.Detail(m.id)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Photo(m.photo, Modifier.size(40.dp, 54.dp).clip(RoundedCornerShape(8.dp)), sample = 4)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            T(m.resi, 14.sp, FontWeight.SemiBold, maxLines = 1)
+                            T((if (m.atHub) m.note ?: m.dims() else m.dims() + " · ${m.chargedKg.id(2)} kg") + " · " +
+                                SimpleDateFormat("HH:mm", ID_LOCALE).format(Date(m.createdAt)), 12.5.sp, color = C.t2, maxLines = 1)
                         }
-                        if (i < today.size - 1) Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(C.line))
+                        StatusChip(m)
                     }
+                    if (!last) Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(C.line))
                 }
             }
         }
         BottomNav(model, Screen.Home)
     }
-    if (typing) ResiDialog(onDismiss = { typing = false }) { typing = false; model.openResi(it) }
+    if (typing) ResiDialog(ResiRule.of(settings), onDismiss = { typing = false }) { typing = false; model.openResi(it) }
+}
+
+/** Shown once after the app stopped by itself: when and why (Android's own record), that saved data is safe, and the log. */
+@Composable
+private fun ExitNotice(e: id.ukuraja.app.data.Diagnostics.Exit, onShare: () -> Unit, onClose: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.amberL).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Sym("warning", 22.dp, C.amber, filled = true)
+            T("UkurAja tertutup sendiri pukul ${SimpleDateFormat("HH:mm, d MMM", ID_LOCALE).format(Date(e.atMs))}", 14.sp, FontWeight.SemiBold, C.amber,
+                modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Sym("close", 18.dp, C.amber) }
+        }
+        T("Penyebab: ${id.ukuraja.app.data.Diagnostics.plain(e.reason)}. Paket yang sudah disimpan tetap aman. Kirim log ke tim pengembang supaya bisa diperbaiki.",
+            12.5.sp, color = C.ink, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        Chip("Kirim log", Tone.WARN, "share", onShare)
+    }
 }
 
 /** Until the guide has been gone through once: how to measure, step by illustrated step. */
@@ -144,12 +169,18 @@ private fun GuideTip(onOpen: () -> Unit) {
 }
 
 @Composable
-fun ResiDialog(onDismiss: () -> Unit, onOk: (String) -> Unit) {
+fun ResiDialog(rule: ResiRule? = null, onDismiss: () -> Unit, onOk: (String) -> Unit) {
     var v by remember { mutableStateOf("") }
     val code = v.trim()
+    // a number that does not fit the resi format may still be typed (a label from another network), but it is said
+    val why = rule?.takeIf { code.length >= 4 }?.why(code)
     AlertDialog(onDismissRequest = onDismiss,
         title = { T("Nomor resi", 18.sp, FontWeight.SemiBold) },
-        text = { OutlinedTextField(v, { v = it.take(60) }, singleLine = true, supportingText = { T("Lihat nomor pengiriman di label paket", 12.sp, color = C.t3) }) },
-        confirmButton = { TextButton(onClick = { onOk(code) }, enabled = code.isNotEmpty()) { T("Ukur", weight = FontWeight.SemiBold, color = if (code.isNotEmpty()) C.brand else C.t3) } },
+        text = {
+            OutlinedTextField(v, { v = it.take(60) }, singleLine = true, isError = why != null,
+                supportingText = { T(why?.let { "Bukan format resi: $it" } ?: "Lihat nomor pengiriman di label paket" + (rule?.let { " (${it.describe()})" } ?: ""),
+                    12.sp, color = if (why != null) C.amber else C.t3) })
+        },
+        confirmButton = { TextButton(onClick = { onOk(code) }, enabled = code.isNotEmpty()) { T(if (why != null) "Tetap pakai" else "Ukur", weight = FontWeight.SemiBold, color = if (code.isNotEmpty()) C.brand else C.t3) } },
         dismissButton = { TextButton(onClick = onDismiss) { T("Batal", color = C.t2) } })
 }

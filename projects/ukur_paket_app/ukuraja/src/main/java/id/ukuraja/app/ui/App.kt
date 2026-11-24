@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import id.ukuraja.app.data.Measurement
 import id.ukuraja.app.data.Status
+import id.ukuraja.app.data.ResiRule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import id.ukuraja.app.data.cm
 import kotlinx.coroutines.delay
 
@@ -57,6 +60,20 @@ fun App(model: AppModel, activity: Activity) {
                 is Screen.Saved -> SavedScreen(model, activity, s.id)
                 is Screen.Detail -> DetailScreen(model, activity, s.id)
             }
+        }
+        model.confirmResi?.let { code ->
+            val rule = ResiRule.of(model.store.settings.value)
+            AlertDialog(onDismissRequest = { model.confirmResi = null },
+                title = { T("Bukan format resi?", 18.sp, FontWeight.SemiBold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        T(code, 18.sp, FontWeight.Bold)
+                        T("Nomor ini ${rule?.why(code) ?: "tidak cocok format resi"}. Bisa jadi nomor pesanan atau kode lain di label. " +
+                            "Scan barcode resi, atau pakai nomor ini kalau memang resinya.", 13.sp, color = C.t2)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { model.confirmResi = null; model.openResi(code) }) { T("Pakai nomor ini", weight = FontWeight.SemiBold, color = C.brand) } },
+                dismissButton = { TextButton(onClick = { model.confirmResi = null }) { T("Batal", color = C.t2) } })
         }
         val msg = model.message
         if (msg != null) {
@@ -112,16 +129,6 @@ fun StatusChip(m: Measurement) = when (m.status) {
 }
 
 fun Measurement.dims() = if (atHub) "Ukur di Hub" else "${lengthCm.cm()} × ${widthCm.cm()} × ${heightCm.cm()} cm"
-
-/** An evidence photo from a file (decoded at 1/[sample]), or a placeholder. */
-@Composable
-fun Photo(path: String?, modifier: Modifier, sample: Int = 2) {
-    val bmp = remember(path, sample) {
-        path?.let { p -> runCatching { BitmapFactory.decodeFile(p, BitmapFactory.Options().apply { inSampleSize = sample }) }.getOrNull() }
-    }
-    if (bmp != null) Image(bmp.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop)
-    else Box(modifier.background(Color(0xFFE5E9F0)), contentAlignment = Alignment.Center) { Sym("photo_camera", 28.dp, C.t3) }
-}
 
 @Composable
 fun KV(k: String, v: String) { Column { T(k, 11.5.sp, color = C.t3); T(v, 14.sp, FontWeight.SemiBold) } }

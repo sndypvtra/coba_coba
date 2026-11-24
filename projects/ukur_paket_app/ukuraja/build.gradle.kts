@@ -15,7 +15,7 @@ android {
         applicationId = "id.ukuraja.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4          // 1.0.0 build 4: Panduan ukur with the label scan
+        versionCode = 5          // 1.0.0 build 5: field fixes (stability, resi format, picking, photos)
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -67,6 +67,15 @@ data class Settings(
     val photoCal: List<CalSample> = emptyList(),
     /** The marker guide was opened once (home then shows it as a small link only). */
     val guideSeen: Boolean = false,
+    /**
+     * The tracking number's format (ResiRule): the scanner takes only a barcode that fits, so the order number or a
+     * sorting code on the same label is not taken for the resi. Default: 14 digits, as the resi on the field trial's
+     * labels; changed in Pengaturan.
+     */
+    val resiCheck: Boolean = true,
+    val resiLength: String = "14",
+    val resiPrefix: String = "",
+    val resiDigitsOnly: Boolean = true,
 ) {
     /** The printed side of sheet [id], metres (null: not a sheet of this app). */
     fun markerSideM(id: Int): Double? = when (id) {
@@ -86,12 +95,20 @@ data class Settings(
 @Serializable
 private data class Db(val measurements: List<Measurement> = emptyList(), val settings: Settings = Settings())
 
-/** Everything the app keeps, in one JSON file in app storage: small, offline, easy to export. */
+/**
+ * Everything the app keeps, in one JSON file in app storage: small, offline, easy to export. The state changes at once
+ * in memory; the file is written on its own thread (one write at a time, only the newest state), so a save never
+ * holds up the screen, and a full disk shows a warning ([writeError]) instead of stopping the app.
+ */
 class Store(private val ctx: Context) {
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val file = File(ctx.filesDir, "ukuraja.json")
     private val lock = Any()
-    private var db = load()
+    private var db = run { flushAll(); load() }
+
+    /** Why the last write failed (in the courier's words), or null when the file is up to date. */
+    val writeError = MutableStateFlow<String?>(null)
+    private val pending = java.util.concurrent.atomic.AtomicReference<Db?>(null)
 
     private val measurementsFlow = MutableStateFlow(db.measurements)
     val measurements: StateFlow<List<Measurement>> get() = measurementsFlow
@@ -126,9 +143,31 @@ class Store(private val ctx: Context) {
 
     private fun write(d: Db) {
         db = d
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(json.encodeToString(d))
-        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+        pending.set(d)
+        WRITER.execute { flush() }
+    }
+
+    private fun flush() {
+        val d = pending.getAndSet(null) ?: return
+        try {
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(json.encodeToString(d))
+            if (!tmp.renameTo(file)) { file.delete(); if (!tmp.renameTo(file)) throw java.io.IOException("rename failed") }
+            writeError.value = null
+        } catch (t: Throwable) {
+            val free = ctx.filesDir.usableSpace / 1_048_576
+            writeError.value = if (free < 50) "Penyimpanan HP penuh (sisa $free MB): data terbaru belum tersimpan ke file. Hapus file lain atau ekspor lalu hapus data lama."
+                else "Data belum tersimpan ke file: ${t.message ?: t.javaClass.simpleName}"
+            runCatching { Diagnostics.writeCrash(ctx, Thread.currentThread().name, t, fatal = false) }
+        }
+    }
+
+    companion object {
+        /** One writer for every Store in the process, so a newer Store never reads a file an older one is still writing. */
+        private val WRITER = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "ukuraja-store").apply { isDaemon = true } }
+
+        /** Waits for the writes already asked for (tests, and before reading the file). */
+        fun flushAll() { runCatching { WRITER.submit {}.get(10, java.util.concurrent.TimeUnit.SECONDS) } }
     }
 
     private fun load(): Db {

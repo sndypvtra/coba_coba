@@ -12,7 +12,10 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.ukuraja.app.Version
+import id.ukuraja.app.data.Diagnostics
+import id.ukuraja.app.data.Housekeeping
 import id.ukuraja.app.data.Locator
+import id.ukuraja.app.data.ResiRule
 import id.ukuraja.app.data.Period
 import id.ukuraja.app.data.Report
 import id.ukuraja.app.data.ReportInfo
@@ -22,7 +25,9 @@ import id.ukuraja.app.data.Status
 import id.ukuraja.app.data.Store
 import id.ukurpaket.app.measure.Segmenter
 import id.ukurpaket.app.scan.HardwareScanner
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,7 +62,7 @@ data class Draft(val resi: String, val result: PhotoOutcome? = null, val replace
 
 enum class ModelState { LOADING, READY, FAILED }
 
-class AppModel @JvmOverloads constructor(app: Application, preload: Boolean = true) : AndroidViewModel(app) {
+class AppModel @JvmOverloads constructor(app: Application, val preload: Boolean = true) : AndroidViewModel(app) {
     val store = Store(app)
     val stack = mutableStateListOf<Screen>(Screen.Home)
     var draft by mutableStateOf<Draft?>(null)
@@ -65,37 +70,60 @@ class AppModel @JvmOverloads constructor(app: Application, preload: Boolean = tr
     val locator = Locator(app)
     val photo = PhotoFlow(this)
 
-    /** MobileSAM-512 (the parcel's outline from a tap or a box), loaded once. */
-    @Volatile var sam: Segmenter? = null
-        private set
+    /** MobileSAM-512 (the parcel's outline from a tap or a box): one for the whole process (Models). */
+    val sam: Segmenter? get() = Models.sam
     var samState by mutableStateOf(ModelState.LOADING)
         private set
-    private val samLock = Mutex()
 
-    suspend fun samNow(): Segmenter? = samLock.withLock {
-        sam ?: withContext(Dispatchers.Default) {
-            runCatching {
-                val am = getApplication<Application>().assets
-                val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
-                Segmenter(am.open("sam/encoder512.onnx").use { it.readBytes() }, am.open("sam/decoder512.onnx").use { it.readBytes() }, threads = threads)
-            }.getOrNull()
-        }.also { sam = it; samState = if (it != null) ModelState.READY else ModelState.FAILED }
+    suspend fun samNow(): Segmenter? = Models.sam(getApplication()).also { samState = if (it != null) ModelState.READY else ModelState.FAILED }
+
+    /**
+     * Work in the background that must never end the app: an error (also running out of memory) is recorded in the
+     * diagnostics and told to the courier, and the app goes on. Before, any error in a measurement closed the app.
+     */
+    private val safety = CoroutineExceptionHandler { _, t ->
+        runCatching { Diagnostics.writeCrash(getApplication(), Thread.currentThread().name, t, fatal = false) }
+        if (t is OutOfMemoryError) Thumbnails.clear()
+        viewModelScope.launch { toast(if (t is OutOfMemoryError) "Memori HP penuh: ulangi foto." else "Terjadi kesalahan: ${t.message ?: t.javaClass.simpleName}. Coba lagi.") }
     }
+    fun launchSafe(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit): Job = viewModelScope.launch(safety, block = block)
+
+    /** The newest abnormal end of the app (Android 11+), shown once on home with the log to share. */
+    var lastExit by mutableStateOf<Diagnostics.Exit?>(null)
+    /** The phone is nearly full, or the records file could not be written. */
+    var storageWarning by mutableStateOf<String?>(null)
 
     init {
         // both models load while the courier scans the first label: the first photo is answered sooner
-        if (preload) viewModelScope.launch { samNow(); photo.depthNow() }
+        if (preload) launchSafe { samNow(); photo.depthNow() }
+        launchSafe {
+            val app = getApplication<Application>()
+            val exits = withContext(Dispatchers.IO) { Diagnostics.newExits(app) }
+            lastExit = exits.firstOrNull { it.abnormal }
+            val r = withContext(Dispatchers.IO) { Housekeeping.run(store.photoSessionsDir, Housekeeping.used(store.measurements.value), photo.dir) }
+            if (r.removedFolders + r.strippedFolders > 0) Diagnostics.log(app, "housekeeping: ${r.removedFolders} abandoned folders, ${r.strippedFolders} raw-stripped, ${r.freedBytes / 1_048_576} MB freed")
+            storageWarning = Housekeeping.spaceWarning(app.filesDir)
+            store.writeError.collect { e -> storageWarning = e ?: Housekeeping.spaceWarning(app.filesDir) }
+        }
     }
 
-    override fun onCleared() {
-        sam?.let { s -> sam = null; Thread { Thread.sleep(3000); s.close() }.start() }
-        photo.close()
+    /** The diagnostics (crashes, how the app ended, memory) as a text file, shared. */
+    fun shareDiagnostics(activity: Activity) = shareFile(activity, "text/plain", "Log UkurAja") {
+        cacheFile("ukuraja_log_${java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US).format(java.util.Date())}.txt")
+            .apply { writeText(Diagnostics.report(getApplication())) }
     }
+
+    // the models are not closed here: they belong to the process (Models), and a measurement may still be using them
 
     // ---------------------------------------------------------- navigation
     val screen get() = stack.last()
     fun go(s: Screen) { stack.add(s) }
-    fun back() { if (stack.size > 1) stack.removeAt(stack.size - 1) }
+    fun back() {
+        if (stack.size <= 1) return
+        val left = stack.removeAt(stack.size - 1)
+        // the courier left the photos without using them: they are dropped from memory (the folder is cleaned later)
+        if (left == Screen.Photo && Screen.Photo !in stack) photo.release()
+    }
     fun home() { stack.clear(); stack.add(Screen.Home) }
     fun tab(s: Screen) { stack.clear(); stack.add(Screen.Home); if (s != Screen.Home) stack.add(s) }
     fun toast(m: String) { message = m }
@@ -128,11 +156,18 @@ class AppModel @JvmOverloads constructor(app: Application, preload: Boolean = tr
         when {
             code.isEmpty() -> Unit
             HardwareScanner.looksLikeQr(code) -> toast("Itu kode QR. Scan barcode garis (resi) di label.")
-            takesHardwareScan -> openResi(code)
+            takesHardwareScan -> {
+                // the scan key reads whatever barcode the beam hits: one that is not a resi is asked about, not taken
+                val rule = ResiRule.of(store.settings.value)
+                if (rule != null && !rule.matches(code)) confirmResi = code else openResi(code)
+            }
             screen == Screen.Settings -> toast("Kembali ke Ukur untuk scan resi")
             else -> toast("Selesaikan paket ${draft?.resi ?: "ini"} dulu, lalu scan berikutnya")
         }
     }
+
+    /** A number from the scan key that does not fit the resi format, waiting for the courier's yes or no. */
+    var confirmResi by mutableStateOf<String?>(null)
 
     /** The scanned or typed number: measured already -> its record, otherwise measuring starts. */
     fun openResi(raw: String) {
@@ -154,6 +189,7 @@ class AppModel @JvmOverloads constructor(app: Application, preload: Boolean = tr
     fun onMeasured(r: PhotoOutcome) {
         draft = draft?.copy(result = r) ?: return
         leaveMeasuring()
+        photo.release()            // the size and the evidence are saved: the photos are no longer needed in memory
         go(Screen.Weight)
     }
 
@@ -188,6 +224,7 @@ class AppModel @JvmOverloads constructor(app: Application, preload: Boolean = tr
         d.replaces?.let { store.delete(it) }
         draft = null
         leaveMeasuring()
+        photo.release()
         go(Screen.Saved(m.id))
     }
 
@@ -195,7 +232,7 @@ class AppModel @JvmOverloads constructor(app: Application, preload: Boolean = tr
     /** Builds the file off the main thread (a ZIP can be large), then opens the share sheet. */
     fun shareFile(activity: Activity, mime: String, title: String, build: () -> File) {
         toast("Menyiapkan file…")
-        viewModelScope.launch {
+        launchSafe {
             val f = runCatching { withContext(Dispatchers.IO) { build() } }.getOrNull()
             if (f == null) toast("File tidak bisa dibuat. Coba lagi.") else { message = null; share(activity, f, mime, title) }
         }

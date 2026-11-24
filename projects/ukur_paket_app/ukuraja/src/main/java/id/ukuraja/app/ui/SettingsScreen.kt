@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.ukuraja.app.Version
 import id.ukuraja.app.data.Export
+import id.ukuraja.app.data.ResiRule
+import id.ukuraja.app.data.Diagnostics
 import id.ukuraja.app.data.Measurement
 import id.ukuraja.app.data.Period
 import id.ukuraja.app.data.Settings
@@ -68,6 +70,7 @@ fun SettingsScreen(model: AppModel, activity: Activity) {
                     }
                 }
             }
+            ResiFormatCard(model, s)
             MarkerCard(model, activity, s)
             ScaleCard(model, s)
             Card {
@@ -96,6 +99,7 @@ fun SettingsScreen(model: AppModel, activity: Activity) {
                     else model.shareFile(activity, "application/zip", "Data foto UkurAja") { Export.zipDirs(dirs, model.cacheFile("ukuraja_foto_${stamp()}.zip")) }
                 }
             }
+            DiagnosticsCard(model, activity)
             T("UkurAja ${Version.NAME}. Pengukuran berjalan di HP ini: MobileSAM memotong paket, Depth Anything V2 membaca lantai, " +
                 "marker ArUco memberi skala. Foto dan hasil disimpan di HP ini.", 12.sp, color = C.t3)
             Spacer(Modifier.height(4.dp))
@@ -132,6 +136,65 @@ internal fun ExcelChoices(ms: List<Measurement>, now: Long, onPick: (Period) -> 
                 Sym("chevron_right", 20.dp, if (n > 0) C.t2 else C.line)
             }
         }
+    }
+}
+
+/**
+ * What a resi looks like, so the scanner takes the resi and not the order number or a sorting code on the same label:
+ * its length (one number or a range), digits only or not, and its possible first characters.
+ */
+@Composable
+private fun ResiFormatCard(model: AppModel, s: Settings) {
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                T("Format nomor resi", 15.sp, FontWeight.SemiBold)
+                T("Scan hanya mengambil barcode yang cocok, jadi nomor pesanan atau kode sortir di label tidak terambil.", 12.5.sp, color = C.t2)
+            }
+            Switch(s.resiCheck, { on -> model.store.update { it.copy(resiCheck = on) } })
+        }
+        if (s.resiCheck) {
+            Spacer(Modifier.height(10.dp))
+            var len by remember { mutableStateOf(s.resiLength) }
+            var pre by remember { mutableStateOf(s.resiPrefix) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(len, { v -> len = v.take(7); if (ResiRule.validLength(len)) model.store.update { it.copy(resiLength = len.trim()) } },
+                    label = { T("Jumlah karakter") }, singleLine = true, modifier = Modifier.weight(1f), isError = !ResiRule.validLength(len),
+                    supportingText = { T(if (ResiRule.validLength(len)) "contoh: 14 atau 12-16" else "tulis 14 atau 12-16", 11.sp, color = if (ResiRule.validLength(len)) C.t3 else C.red) })
+                OutlinedTextField(pre, { v -> pre = v.take(30); model.store.update { it.copy(resiPrefix = pre) } },
+                    label = { T("Awalan (boleh kosong)") }, singleLine = true, modifier = Modifier.weight(1f),
+                    supportingText = { T("contoh: 11, 51", 11.sp, color = C.t3) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T("Hanya angka", 14.sp, modifier = Modifier.weight(1f))
+                Switch(s.resiDigitsOnly, { on -> model.store.update { it.copy(resiDigitsOnly = on) } })
+            }
+            ResiRule.of(s)?.let { r ->
+                val sample = model.store.measurements.value.lastOrNull()?.resi
+                T("Resi dianggap benar jika: ${r.describe()}." + (sample?.let { " Resi terakhir $it: " + (r.why(it)?.let { w -> "tidak cocok ($w)" } ?: "cocok") } ?: ""),
+                    12.sp, color = C.t2)
+            }
+        }
+    }
+}
+
+/** How the app has been running: abnormal ends, memory, storage; the log shared on request. */
+@Composable
+private fun DiagnosticsCard(model: AppModel, activity: Activity) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val files = remember { Diagnostics.files(ctx) }
+    Card {
+        T("Diagnostik", 15.sp, FontWeight.SemiBold)
+        val crashes = files.count { it.name.startsWith("crash_") }
+        val exits = files.firstOrNull { it.name == "exits.txt" }?.let { f -> runCatching { f.readLines().filter { it.isNotBlank() } }.getOrDefault(emptyList()) }.orEmpty()
+        T(when {
+            crashes + exits.size == 0 -> "Belum ada catatan aplikasi tertutup sendiri."
+            else -> "Tercatat ${exits.size} kali aplikasi tertutup sendiri" + (if (crashes > 0) " dan $crashes error" else "") +
+                (exits.lastOrNull()?.let { " · terakhir: ${it.take(16)} (${Diagnostics.plain(it.substringAfter("  ").substringBefore("  ").trim())})" } ?: "") + "."
+        }, 12.5.sp, color = C.t2)
+        T("Sisa penyimpanan: ${(ctx.filesDir.usableSpace / 1_048_576).toDouble().id(0)} MB", 12.5.sp, color = C.t2)
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton("Kirim log diagnostik", "share", Modifier.fillMaxWidth()) { model.shareDiagnostics(activity) }
     }
 }
 

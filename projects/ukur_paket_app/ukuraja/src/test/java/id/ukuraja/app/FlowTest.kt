@@ -29,7 +29,7 @@ import java.io.File
 class FlowTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
-    @Before fun clean() { File(app.filesDir, "ukuraja.json").delete() }
+    @Before fun clean() { id.ukuraja.app.data.Store.flushAll(); File(app.filesDir, "ukuraja.json").delete() }
 
     private fun model() = AppModel(app, preload = false)
 
@@ -44,9 +44,9 @@ class FlowTest {
 
     @Test fun scanMeasureWithTheMarkerWeighSave() {
         val m = model()
-        m.openResi(" TSA-80745081104 ")
+        m.openResi(" 11009876543210 ")
         assertEquals(Screen.Photo, m.screen)
-        assertEquals("TSA-80745081104", m.draft!!.resi)
+        assertEquals("11009876543210", m.draft!!.resi)
         val dir = m.photo.dir!!
         assertTrue(dir.isDirectory)
         // a measured photo, as PhotoFlow leaves it once the engine answered
@@ -71,7 +71,7 @@ class FlowTest {
         assertEquals(4.01, saved.chargedKg, 1e-9)                      // volumetric 4,01 kg beats the scale's 2,35
         assertNull(m.draft)
         // scanning it again opens its record, not a new measurement
-        m.onHardwareScan("TSA-80745081104")
+        m.onHardwareScan("11009876543210")
         assertEquals(Screen.Detail(saved.id), m.screen)
     }
 
@@ -126,10 +126,59 @@ class FlowTest {
         assertEquals(Screen.Scan, m.screen)
         // the PDA's scan key works on the scanner screen too
         assertTrue(m.takesHardwareScan)
-        m.onHardwareScan("TSA-80745081104\n")
+        m.onHardwareScan("11009876543210\n")
         assertEquals(Screen.Photo, m.screen)
         assertEquals(listOf(Screen.Home, Screen.Photo), m.stack.toList())
-        assertEquals("TSA-80745081104", m.draft!!.resi)
+        assertEquals("11009876543210", m.draft!!.resi)
+    }
+
+    @Test fun theScanKeyAsksBeforeTakingANumberThatIsNotAResi() {
+        val m = model()
+        // an order number from the label (letters, 14 characters): asked about, not opened
+        m.onHardwareScan("261124QWERTYU1")
+        assertEquals(Screen.Home, m.screen)
+        assertEquals("261124QWERTYU1", m.confirmResi)
+        m.confirmResi = null
+        // a 14-digit resi: opened at once
+        m.onHardwareScan("11009876543210")
+        assertEquals(Screen.Photo, m.screen)
+        assertNull(m.confirmResi)
+        // with the format check off, anything is taken
+        val m2 = model(); m2.store.update { it.copy(resiCheck = false) }
+        m2.onHardwareScan("261124QWERTYU1")
+        assertEquals(Screen.Photo, m2.screen)
+    }
+
+    @Test fun photosCanBeLeftOutKeptAloneOrDeletedAndAreFreedWhenLeaving() {
+        val m = model()
+        m.openResi("11009876543210")
+        val pic = Bitmap.createBitmap(48, 64, Bitmap.Config.ARGB_8888)
+        val k = Intrinsics(42f, 42f, 24f, 32f, 48, 64)
+        fun res(l: Double, ok: Boolean = true) = result(marker = true, ok = ok).copy(lengthCm = l)
+        m.photo.shots.addAll(listOf(
+            PhotoShotUi(0, pic, k, V3(0f, -0.7f, -0.7f), 45f, true, result = res(40.0)),
+            PhotoShotUi(1, pic, k, V3(0f, -0.7f, -0.7f), 45f, true, result = res(48.0, ok = false)),
+            PhotoShotUi(2, pic, k, V3(0f, -0.7f, -0.7f), 45f, true, result = res(41.0)),
+        ))
+        assertEquals(41.0, m.photo.combined!!.lengthCm, 1e-9)                 // median of 40, 48, 41
+        m.photo.setIncluded(1, false)                                          // the odd one left out
+        assertEquals(listOf(0, 2), m.photo.counted.map { it.index })
+        m.photo.only(2)                                                        // only the photo that is right
+        assertEquals(listOf(2), m.photo.counted.map { it.index })
+        assertEquals(41.0, m.photo.combined!!.lengthCm, 1e-9)
+        m.photo.remove(2)                                                      // deleted: nothing ticked is left
+        assertNull(m.photo.combined)
+        assertEquals(2, m.photo.shots.size)
+        m.photo.setIncluded(0, true)
+        assertEquals(40.0, m.photo.combined!!.lengthCm, 1e-9)
+        // clearing the pick of a photo: it waits for a new tap, without an error
+        m.photo.pick(0, null, null)
+        assertNull(m.photo.shots.first { it.index == 0 }.result); assertNull(m.photo.shots.first { it.index == 0 }.error)
+        // leaving the photo screen frees the photos
+        m.photo.current = 0
+        m.back()
+        assertEquals(Screen.Home, m.screen)
+        assertTrue(m.photo.shots.isEmpty())
     }
 
     @Test fun markerSidesFromSettings() {

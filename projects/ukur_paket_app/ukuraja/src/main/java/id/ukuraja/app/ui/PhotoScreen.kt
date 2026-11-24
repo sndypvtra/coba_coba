@@ -48,6 +48,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,7 +89,9 @@ fun PhotoScreen(model: AppModel, activity: Activity) {
         val f = model.photo
         val shot = f.shots.firstOrNull { it.index == f.current }
         val subtitle = (model.draft?.resi?.let { "Resi $it · " } ?: "") + if (f.shots.isEmpty()) "foto dari pojok paket" else "${f.shots.size} foto"
-        if (shot == null) LiveCamera(model, f, subtitle) else ShotScreen(model, f, shot, subtitle)
+        if (shot == null) IdlePause(90_000L, f.capturing to f.shots.size, "Kamera dijeda supaya HP tidak panas dan baterai awet. Ketuk Lanjut untuk memotret.",
+            onBack = { model.back() }) { LiveCamera(model, f, subtitle) }
+        else ShotScreen(model, f, shot, subtitle)
     }
 }
 
@@ -194,58 +199,84 @@ private fun ShotScreen(model: AppModel, f: PhotoFlow, shot: PhotoShotUi, subtitl
     var hub by remember { mutableStateOf(false) }
     PhotoShotView(shot, f.shots, f.combined, subtitle, settings.divisor, f.combined?.let { f.scaleSource(it) },
         onBack = { model.back() },
-        onPick = { t, b -> f.pick(shot.index, t, b) },
+        onPick = { i, t, b -> f.pick(i, t, b) },
         onOpen = { f.current = it },
         onAdd = { f.current = null },
         onRetake = { f.remove(shot.index); f.current = null },
         onUse = { f.use() },
-        onHub = { hub = true })
+        onHub = { hub = true },
+        onRemove = { i -> f.remove(i) },
+        onInclude = { i, on -> f.setIncluded(i, on) },
+        onOnly = { i -> f.only(i) })
     if (hub) HubDialog(onDismiss = { hub = false }) { reason -> hub = false; model.markHub(reason) }
 }
 
 internal enum class PickMode { TAP, BOX }
 
+/**
+ * One photo: pick the parcel (tap it, or drag a box round it), see its size, and manage the parcel's photos.
+ * - A new tap or box is taken at any moment, also while the previous one is still being cut out or measured (the
+ *   newest wins: PhotoFlow.pick). Before, the photo ignored touches during "Memotong paket…" and "Mengukur…".
+ * - Tap and box can be switched at any time, also after a result; Hapus pilihan clears the selection.
+ * - The touch handler always acts on the photo shown (before, after switching photos it could still act on the
+ *   previous one).
+ * - Each photo can be left out of the size, kept as the only one, or deleted, without retaking.
+ */
 @Composable
 internal fun PhotoShotView(
     shot: PhotoShotUi, shots: List<PhotoShotUi>, combined: PhotoResult?, subtitle: String, divisor: Int, scaleSource: String?,
-    onBack: () -> Unit, onPick: (List<Float>?, List<Float>?) -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit, onRetake: () -> Unit,
-    onUse: () -> Unit, onHub: () -> Unit,
+    onBack: () -> Unit, onPick: (Int, List<Float>?, List<Float>?) -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit, onRetake: () -> Unit,
+    onUse: () -> Unit, onHub: () -> Unit, onRemove: (Int) -> Unit = {}, onInclude: (Int, Boolean) -> Unit = { _, _ -> }, onOnly: (Int) -> Unit = {},
 ) {
-    var mode by remember { mutableStateOf(if (shot.box != null) PickMode.BOX else PickMode.TAP) }
+    var mode by remember(shot.index) { mutableStateOf(if (shot.box != null) PickMode.BOX else PickMode.TAP) }
     var drag by remember(shot.index) { mutableStateOf<FloatArray?>(null) }
-    val busy = shot.stage != null && shot.stage != "Membaca foto…"
+    var deleting by remember { mutableStateOf<Int?>(null) }
+    val index = shot.index
+    val counted = shots.filter { it.included && it.result != null }
     Column(Modifier.fillMaxSize()) {
         TopBar("Ukur paket", subtitle, onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (combined != null) ResultCard(combined, shots.mapNotNull { it.result }, divisor, scaleSource)
-            Box(Modifier.fillMaxWidth().heightIn(max = if (combined != null) 300.dp else 2000.dp), contentAlignment = Alignment.Center) {
-                ShotImage(shot, mode, drag, enabled = !busy,
-                    onTap = { x, y -> drag = null; onPick(listOf(x, y), null) },
+            if (combined != null) ResultCard(combined, counted.map { s -> shots.indexOf(s) + 1 to s.result!! }, shots.count { it.result != null }, divisor, scaleSource)
+            Box(Modifier.fillMaxWidth().heightIn(max = if (combined != null) 440.dp else 2000.dp), contentAlignment = Alignment.Center) {
+                ShotImage(shot, mode, drag,
+                    onTap = { x, y -> drag = null; onPick(index, listOf(x, y), null) },
                     onDrag = { drag = it },
-                    onBox = { r -> drag = null; if (abs(r[2] - r[0]) > 12 && abs(r[3] - r[1]) > 12) onPick(null, r.toList()) })
+                    onBox = { r -> drag = null; if (abs(r[2] - r[0]) > 12 && abs(r[3] - r[1]) > 12) onPick(index, null, r.toList()) })
+            }
+            // how to pick, always at hand
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Ketuk paket", if (mode == PickMode.TAP) Tone.BRAND else Tone.GREY, "touch_app") { mode = PickMode.TAP }
+                Chip("Tarik kotak", if (mode == PickMode.BOX) Tone.BRAND else Tone.GREY, "highlight_alt") { mode = PickMode.BOX }
+                if (shot.tap != null || shot.box != null) Chip("Hapus pilihan", Tone.GREY, "close") { drag = null; onPick(index, null, null) }
             }
             when {
                 shot.stage != null -> ProcessSteps(shot.stage, picked = shot.tap != null || shot.box != null)
                 shot.error != null -> Banner(shot.error, C.redL, C.red, "error")
                 shot.mask == null -> T(if (mode == PickMode.TAP) "Ketuk paketnya di foto." else "Tarik kotak di sekeliling paket.", 14.sp, FontWeight.SemiBold)
-                shot.result != null -> T("Kotak hijau = ukuran terbaca · garis kuning = marker. Salah pilih? Ketuk paketnya lagi.", 12.5.sp, color = C.t3)
+                shot.result != null -> T("Kotak hijau = ukuran terbaca · garis kuning = marker. Salah pilih? Ketuk paket yang benar kapan saja, atau pakai Tarik kotak.",
+                    12.5.sp, color = C.t3)
             }
-            if (shot.result == null || shot.error != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Klik paket", if (mode == PickMode.TAP) Tone.BRAND else Tone.GREY, "touch_app") { mode = PickMode.TAP }
-                Chip("Tarik kotak", if (mode == PickMode.BOX) Tone.BRAND else Tone.GREY, "highlight_alt") { mode = PickMode.BOX }
-            }
-            if (shots.size > 1 || combined != null) ShotStrip(shots, shot.index, onOpen, onAdd)
+            if (shots.size > 1 || combined != null) PhotoList(shots, index, onOpen, onAdd, onInclude, onOnly, onDelete = { deleting = it })
             TextButton(onClick = onHub) { T("Paket tidak bisa diukur? Tandai Ukur di Hub", 13.sp, color = C.t2) }
         }
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // a size from blurred photos only is not used: its distance is not known
             if (combined != null) PrimaryButton(if (combined.blurred()) "Foto buram: ulangi foto" else "Pakai ukuran ini",
                 if (combined.blurred()) "refresh" else "arrow_forward", Modifier.fillMaxWidth()) { if (combined.blurred()) onRetake() else onUse() }
+            else if (shots.any { it.result != null }) Banner("Belum ada foto yang dicentang: centang foto yang ukurannya sesuai.", C.amberL, C.amber, "warning")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallAction("Ulangi foto", "refresh", Modifier.weight(1f)) { onRetake() }
                 SmallAction("Tambah foto", "add", Modifier.weight(1f)) { onAdd() }
             }
         }
+    }
+    deleting?.let { i ->
+        val n = shots.indexOfFirst { it.index == i } + 1
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { T("Hapus foto $n?", 18.sp, FontWeight.SemiBold) },
+            text = { T("Foto ini tidak dipakai lagi untuk ukuran paket. Foto lain tetap ada.", 14.sp, color = C.t2) },
+            confirmButton = { TextButton(onClick = { deleting = null; onRemove(i) }) { T("Hapus", weight = FontWeight.SemiBold, color = C.red) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { T("Batal", color = C.t2) } })
     }
 }
 
@@ -260,22 +291,26 @@ private fun SmallAction(text: String, icon: String, modifier: Modifier, onClick:
 
 /** The photo with the cut-out, the measured box, the marker and the pick; taps and drags come back in picture pixels. */
 @Composable
-private fun ShotImage(shot: PhotoShotUi, mode: PickMode, drag: FloatArray?, enabled: Boolean,
+private fun ShotImage(shot: PhotoShotUi, mode: PickMode, drag: FloatArray?,
                       onTap: (Float, Float) -> Unit, onDrag: (FloatArray) -> Unit, onBox: (FloatArray) -> Unit) {
     val pic = shot.picture
     var view by remember { mutableStateOf(IntSize(1, 1)) }
     val k = pic.width.toFloat() / max(1, view.width)
     val aspect = pic.width.toFloat() / pic.height
+    // the touch handler outlives recompositions: it must call the newest callbacks, which carry the photo now shown
+    val tapNow by rememberUpdatedState(onTap)
+    val dragNow by rememberUpdatedState(onDrag)
+    val boxNow by rememberUpdatedState(onBox)
+    val haptic = LocalHapticFeedback.current
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val w = min(maxWidth.value, maxHeight.value * aspect).dp
         Box(Modifier.size(w, (w.value / aspect).dp).clip(RoundedCornerShape(12.dp)).onSizeChanged { view = it }
-            .pointerInput(mode, k, enabled) {
-                if (!enabled) return@pointerInput
-                if (mode == PickMode.TAP) detectTapGestures { o -> onTap(o.x * k, o.y * k) }
+            .pointerInput(shot.index, mode, k) {
+                if (mode == PickMode.TAP) detectTapGestures { o -> haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapNow(o.x * k, o.y * k) }
                 else {
                     var a = Offset.Zero; var b = Offset.Zero
                     fun r() = floatArrayOf(min(a.x, b.x) * k, min(a.y, b.y) * k, max(a.x, b.x) * k, max(a.y, b.y) * k)
-                    detectDragGestures(onDragStart = { o -> a = o; b = o }, onDrag = { ch, _ -> b = ch.position; onDrag(r()) }, onDragEnd = { onBox(r()) })
+                    detectDragGestures(onDragStart = { o -> a = o; b = o }, onDrag = { ch, _ -> ch.consume(); b = ch.position; dragNow(r()) }, onDragEnd = { boxNow(r()) })
                 }
             }) {
             Image(pic.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
@@ -413,9 +448,64 @@ private fun ShotStrip(shots: List<PhotoShotUi>, current: Int?, onOpen: (Int) -> 
     }
 }
 
-/** The size from every photo so far: P × L × T, volumetric weight, volume, where the scale came from, and the notes. */
+/**
+ * The parcel's photos, each as a card: its picture (tap to open it), its own size and status, a tick for "counted in
+ * the size", and a bin to delete it. Under the cards: which photos make the size, and "Pakai foto ini saja" for the
+ * photo shown.
+ */
 @Composable
-internal fun ResultCard(r: PhotoResult, each: List<PhotoResult>, divisor: Int, scaleSource: String?) {
+internal fun PhotoList(shots: List<PhotoShotUi>, current: Int, onOpen: (Int) -> Unit, onAdd: () -> Unit, onInclude: (Int, Boolean) -> Unit,
+                       onOnly: (Int) -> Unit, onDelete: (Int) -> Unit) {
+    val counted = shots.count { it.included && it.result != null }
+    val measured = shots.count { it.result != null }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("Foto paket (${shots.size})", 14.5.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            T(if (measured > 1) "dihitung $counted dari $measured" else "", 12.sp, color = C.t2)
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            shots.forEachIndexed { n, s ->
+                val on = s.index == current
+                val r = s.result
+                Column(Modifier.width(104.dp).clip(RoundedCornerShape(12.dp)).border(if (on) 2.dp else 1.dp, if (on) C.brand else C.line, RoundedCornerShape(12.dp))
+                    .background(if (s.included || r == null) Color.White else Color(0xFFF1F5F9)).padding(4.dp)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(9.dp)).clickable { onOpen(s.index) }) {
+                        Image(s.picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                            alpha = if (s.included || r == null) 1f else 0.45f)
+                        T("${n + 1}", 12.sp, FontWeight.Bold, Color.White, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
+                            .clip(RoundedCornerShape(6.dp)).background(C.glass).padding(horizontal = 6.dp, vertical = 1.dp))
+                        Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(30.dp).clip(RoundedCornerShape(15.dp)).background(C.glass).clickable { onDelete(s.index) },
+                            contentAlignment = Alignment.Center) { Sym("delete", 17.dp, Color.White) }
+                    }
+                    T(r?.let { "${it.lengthCm.cm()}×${it.widthCm.cm()}×${it.heightCm.cm()}" } ?: if (s.error != null) "gagal" else if (s.stage != null) "diproses…" else "belum dipilih",
+                        11.5.sp, FontWeight.SemiBold, if (s.error != null) C.red else C.ink, maxLines = 1, modifier = Modifier.padding(top = 4.dp, start = 2.dp))
+                    if (r != null) {
+                        T(if (r.ok) "Akurat · ${r.confidence}" else "Perlu Dicek · ${r.confidence}", 10.5.sp, color = if (r.ok) C.green else C.amber, modifier = Modifier.padding(start = 2.dp))
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { onInclude(s.index, !s.included) }.padding(2.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Sym(if (s.included) "check_box" else "check_box_outline_blank", 20.dp, if (s.included) C.brand else C.t3, filled = s.included)
+                            T("Dihitung", 11.5.sp, FontWeight.Medium, if (s.included) C.ink else C.t3, modifier = Modifier.padding(start = 3.dp))
+                        }
+                    }
+                }
+            }
+            Column(Modifier.width(80.dp).aspectRatio(0.55f).clip(RoundedCornerShape(12.dp)).border(1.dp, C.line, RoundedCornerShape(12.dp))
+                .background(C.brandL).clickable { onAdd() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Sym("add", 26.dp, C.brand); T("Tambah foto", 11.sp, FontWeight.SemiBold, C.brandD)
+            }
+        }
+        if (measured > 1) {
+            T("Ukuran = gabungan foto yang dicentang. Hapus foto yang salah, atau pakai hanya foto yang ukurannya sesuai.", 12.sp, color = C.t2)
+            if (shots.firstOrNull { it.index == current }?.result != null && !(counted == 1 && shots.first { it.index == current }.included))
+                SecondaryButton("Pakai foto ${shots.indexOfFirst { it.index == current } + 1} saja", "check_circle", Modifier.fillMaxWidth()) { onOnly(current) }
+        }
+    }
+}
+
+/** The size from the photos counted: P × L × T, volumetric weight, volume, where the scale came from, and the notes. */
+@Composable
+internal fun ResultCard(r: PhotoResult, each: List<Pair<Int, PhotoResult>>, measured: Int, divisor: Int, scaleSource: String?) {
     val volL = r.lengthCm * r.widthCm * r.heightCm / 1000
     val volKg = r.lengthCm * r.widthCm * r.heightCm / divisor
     Card(highlight = true) {
@@ -454,9 +544,10 @@ internal fun ResultCard(r: PhotoResult, each: List<PhotoResult>, divisor: Int, s
                     " · sudut ${r.downDeg.toInt()}° · cocok siluet ${(r.iou * 100).toInt()}%", 12.sp, color = if (r.markerUsed()) C.onYellow else C.t2)
             }
         }
-        if (each.size > 1) {
+        if (measured > 1) {
             Spacer(Modifier.height(6.dp))
-            each.forEachIndexed { i, e -> T("Foto ${i + 1}: ${e.lengthCm.cm()} × ${e.widthCm.cm()} × ${e.heightCm.cm()} cm" + (if (e.markerUsed()) " · marker" else "") +
+            T("Gabungan ${each.size} dari $measured foto" + if (each.size > 1) " (nilai tengah tiap sisi)" else "", 12.5.sp, FontWeight.SemiBold, C.t2)
+            each.forEach { (n, e) -> T("Foto $n: ${e.lengthCm.cm()} × ${e.widthCm.cm()} × ${e.heightCm.cm()} cm" + (if (e.markerUsed()) " · marker" else "") +
                 if (!e.boxLike) " · bukan kotak" else "", 12.5.sp, color = C.t2) }
         }
         if (r.notes.isNotEmpty()) Spacer(Modifier.height(6.dp))

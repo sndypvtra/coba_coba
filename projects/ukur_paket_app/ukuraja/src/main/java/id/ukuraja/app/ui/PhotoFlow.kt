@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.viewModelScope
 import id.ukuraja.app.Version
 import id.ukuraja.app.data.Settings
 import id.ukuraja.app.data.Status
@@ -73,6 +72,8 @@ data class PhotoShotUi(
     val sweep: SweepData? = null,
     /** Printed markers found in the full-resolution picture. */
     val markers: List<MarkerDetection> = emptyList(),
+    /** Counted in the parcel's size (the courier can leave a photo out, or keep only one). */
+    val included: Boolean = true,
 ) {
     /** Each marker's corners as fractions of the picture (x, y × 4), for drawing. */
     val markerFractions: List<List<Float>>
@@ -102,17 +103,10 @@ class PhotoFlow(private val model: AppModel) {
     /** One model at a time: on a phone CPU two at once are each slower than both in turn. */
     private val inference = Mutex()
 
-    @Volatile var depthModel: DepthModel? = null; private set
-    private val depthLock = Mutex()
+    /** Depth Anything V2: one for the whole process (Models). */
+    val depthModel: DepthModel? get() = Models.depth
 
-    suspend fun depthNow(): DepthModel? = depthLock.withLock {
-        depthModel ?: withContext(Dispatchers.Default) {
-            runCatching {
-                val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
-                DepthModel(app.assets.open(DepthModel.ASSET).use { it.readBytes() }, threads)
-            }.getOrNull()
-        }.also { depthModel = it; depthState = if (it != null) ModelState.READY else ModelState.FAILED }
-    }
+    suspend fun depthNow(): DepthModel? = Models.depth(app).also { depthState = if (it != null) ModelState.READY else ModelState.FAILED }
 
     private val settings: Settings get() = model.store.settings.value
     /** What earlier marker photos taught this phone (with the depth model in use). */
@@ -122,15 +116,41 @@ class PhotoFlow(private val model: AppModel) {
     fun focusCal(lens: FocusInfo?): FocusCal? = Calibration.focus(samples, lens)
     val standing: Standing? get() = Calibration.standing(samples)
 
-    /** All photos with a size, combined. */
-    val combined: PhotoResult? get() = shots.mapNotNull { it.result }.takeIf { it.isNotEmpty() }?.let { PhotoMeasure.combine(it) }
+    /** The photos counted in the size: ticked, and measured. */
+    val counted: List<PhotoShotUi> get() = shots.filter { it.included && it.result != null }
+
+    /** The size from the photos counted (median of each side when there are several). */
+    val combined: PhotoResult? get() = counted.map { it.result!! }.takeIf { it.isNotEmpty() }?.let { PhotoMeasure.combine(it) }
+
+    /** Photo [index] counted in the size or not. */
+    fun setIncluded(index: Int, on: Boolean) = update(index) { it.copy(included = on) }
+
+    /** Only photo [index] counts (the one whose size is right); the others stay, unticked. */
+    fun only(index: Int) { shots.toList().forEach { s -> update(s.index) { it.copy(included = it.index == index) } } }
+
+    /**
+     * The newest pick of each photo. A pick still running when the courier taps again must not overwrite the newer one
+     * when it finishes: before, a slow first pick could land after the second and put the old selection back.
+     */
+    private val picks = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
     fun start() {
         dir = PhotoFiles.newDir(model.store.photoSessionsDir)
-        shots.clear(); embeddings.clear(); depths.clear(); records.clear(); pendingPick.clear(); learned.clear(); next = 0
-        current = null; capturing = false; seen = null
-        model.viewModelScope.launch { model.samNow(); depthNow() }
+        clearShots()
+        // the models load (once per process) while the courier frames the first photo; not in tests without models
+        if (model.preload) model.launchSafe { model.samNow(); depthNow() }
     }
+
+    private fun clearShots() {
+        shots.clear(); embeddings.clear(); depths.clear(); records.clear(); pendingPick.clear(); learned.clear(); picks.clear(); next = 0
+        current = null; capturing = false; seen = null
+    }
+
+    /**
+     * The photos of the parcel are no longer needed (its size is used, or the courier left): pictures, cut-outs,
+     * embeddings and full-size luma are dropped from memory. The models stay loaded for the next parcel.
+     */
+    fun release() { clearShots(); dir = null }
 
     private fun rec(index: Int, f: (ShotRecord) -> ShotRecord) { records[index]?.let { records[index] = f(it) } }
 
@@ -168,7 +188,7 @@ class PhotoFlow(private val model: AppModel) {
         val index = next++
         val pre = seen?.takeIf { it.timeMs == s.timeMs }
         seen = null
-        model.viewModelScope.launch {
+        model.launchSafe {
             val rot = ((s.rotation % 360) + 360) % 360
             val uw = if (rot == 90 || rot == 270) s.sh else s.sw; val uh = if (rot == 90 || rot == 270) s.sw else s.sh
             val ow = 480; val oh = (480f * uh / uw).roundToInt()
@@ -199,10 +219,10 @@ class PhotoFlow(private val model: AppModel) {
                 writeRecord(index)
             }
             val sam = model.samNow()
-            if (sam == null) { update(index) { it.copy(stage = null, error = "Model pemotong paket tidak bisa dimuat") }; depthDone.complete(null); return@launch }
+            if (sam == null) { update(index) { it.copy(stage = null, error = "Model pemotong paket tidak bisa dimuat") }; depthDone.complete(null); return@launchSafe }
             val t0 = System.nanoTime()
             val e = runCatching { inference.withLock { withContext(Dispatchers.Default) { sam.embed(small, ow, oh) } } }.getOrNull()
-            if (e == null) { update(index) { it.copy(stage = null, error = "Foto tidak bisa dibaca: ulangi foto") }; depthDone.complete(null); return@launch }
+            if (e == null) { update(index) { it.copy(stage = null, error = "Foto tidak bisa dibaca: ulangi foto") }; depthDone.complete(null); return@launchSafe }
             embeddings[index] = e
             rec(index) { it.copy(samMs = (System.nanoTime() - t0) / 1_000_000) }
             update(index) { it.copy(ready = true, stage = if (it.tap == null && it.box == null) null else it.stage) }
@@ -220,23 +240,34 @@ class PhotoFlow(private val model: AppModel) {
     fun pick(index: Int, tap: List<Float>?, box: List<Float>?) {
         val shot = shots.firstOrNull { it.index == index } ?: return
         val e = embeddings[index]
+        val gen = picks.merge(index, 1, Int::plus)!!
+        fun newest() = picks[index] == gen && shots.any { it.index == index }
+        if (tap == null && box == null) {          // Hapus pilihan: the photo waits for a new tap or box
+            pendingPick.remove(index)
+            update(index) { it.copy(tap = null, box = null, mask = null, tint = null, outline = null, result = null, error = null, stage = null) }
+            rec(index) { it.copy(result = null, error = null) }
+            return
+        }
         update(index) { it.copy(tap = tap, box = box, mask = null, tint = null, outline = null, result = null, error = null, stage = "Memotong paket…") }
         if (e == null) { pendingPick[index] = tap to box; return }
-        model.viewModelScope.launch {
-            val sam = model.samNow() ?: return@launch
+        model.launchSafe {
+            val sam = model.samNow() ?: return@launchSafe
             val m = withContext(Dispatchers.Default) {
                 runCatching {
                     (if (box != null) sam.box(e, box[0], box[1], box[2], box[3]) else sam.tapRefined(e, tap!![0], tap[1]).maxBy { it.score }).largestPart()
                 }.getOrNull()
             }
-            if (m == null || m.area < 30) { update(index) { it.copy(stage = null, error = "Paket tidak terpotong: ketuk tepat di paketnya, atau tarik kotak") }; return@launch }
+            if (!newest()) return@launchSafe
+            if (m == null || m.area < 30) { update(index) { it.copy(stage = null, error = "Paket tidak terpotong: ketuk tepat di paketnya, atau tarik kotak") }; return@launchSafe }
             val tint = withContext(Dispatchers.Default) { tint(m) }
+            if (!newest()) return@launchSafe
             val outline = m.outline().flatMap { listOf(it.a / m.w, it.b / m.h) }
             update(index) { it.copy(mask = m, tint = tint, outline = outline, stage = "Mengukur…") }
             rec(index) { it.copy(pickMode = if (box != null) "box" else "tap", tap = tap, box = box, maskScore = m.score) }
             dir?.let { d -> launch(Dispatchers.IO) { runCatching { PhotoFiles.saveMask(m, PhotoFiles.mask(d, index)) } } }
             val dep = depths[index]?.await()
-            if (dep == null) { update(index) { it.copy(stage = null, error = "Jarak tidak terbaca: ulangi foto") }; return@launch }
+            if (!newest()) return@launchSafe
+            if (dep == null) { update(index) { it.copy(stage = null, error = "Jarak tidak terbaca: ulangi foto") }; return@launchSafe }
             rec(index) { it.copy(depthMs = dep.second, depthSize = listOf(dep.first.w, dep.first.h)) }
             val obs = if (shot.lumaW > 0) observations(shot.markers, shot.k.w.toFloat() / shot.lumaW) else emptyList()
             val r = withContext(Dispatchers.Default) {
@@ -244,6 +275,7 @@ class PhotoFlow(private val model: AppModel) {
                 rec(index) { it.copy(sharpness = sharp) }
                 runCatching { PhotoMeasure.measure(m, shot.k, shot.up, dep.first, scale.toFloat(), calibrated, standing, shot.focus, focusCal(shot.focus), sharp, shot.sweep, obs) }
             }
+            if (!newest()) return@launchSafe
             r.onSuccess { res -> update(index) { it.copy(stage = null, result = res) }; rec(index) { it.copy(result = res, error = null) }; learn(index, res) }
                 .onFailure { t ->
                     val msg = (t as? PhotoFailed)?.message ?: "Gagal mengukur: ${t.message ?: t.javaClass.simpleName}"
@@ -271,7 +303,7 @@ class PhotoFlow(private val model: AppModel) {
     /** Drops photo [index] (a bad one); the others stay. */
     fun remove(index: Int) {
         shots.removeAll { it.index == index }
-        embeddings.remove(index); depths.remove(index); records.remove(index); pendingPick.remove(index)
+        embeddings.remove(index); depths.remove(index); records.remove(index); pendingPick.remove(index); picks.remove(index)
         dir?.let { d -> listOf(PhotoFiles.photo(d, index), PhotoFiles.mask(d, index), PhotoFiles.depth(d, index), PhotoFiles.record(d, index), PhotoFiles.sweep(d, index)).forEach { it.delete() } }
         current = shots.lastOrNull()?.index
     }
@@ -296,9 +328,10 @@ class PhotoFlow(private val model: AppModel) {
     fun use() {
         val r = combined ?: return
         val d = dir ?: return
-        val best = shots.filter { it.result != null }.maxByOrNull { it.result!!.confidence } ?: return
+        val used = counted
+        val best = used.maxByOrNull { it.result!!.confidence } ?: return
         val res = best.result!!
-        model.viewModelScope.launch {
+        model.launchSafe {
             val ev = withContext(Dispatchers.IO) {
                 runCatching {
                     val full = BitmapFactory.decodeFile(PhotoFiles.photo(d, best.index).path) ?: best.picture
@@ -309,11 +342,9 @@ class PhotoFlow(private val model: AppModel) {
                 }.getOrNull()
             }
             model.onMeasured(PhotoOutcome(r.lengthCm, r.widthCm, r.heightCm, r.confidence, if (r.ok) Status.OK else Status.CHECK, ev, d.path,
-                scaleSource(r), r.cameraHeightM, shots.count { it.result != null }))
+                scaleSource(r), r.cameraHeightM, used.size))
         }
     }
-
-    fun close() { depthModel?.let { m -> depthModel = null; Thread { Thread.sleep(3000); m.close() }.start() } }
 
     companion object {
         /** The cut-out as a translucent magenta layer over the photo. */

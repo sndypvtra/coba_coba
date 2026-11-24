@@ -94,7 +94,7 @@ class ScreenshotTest {
         }
 
     private fun model(): AppModel {
-        File(app.filesDir, "ukuraja.json").delete()
+        id.ukuraja.app.data.Store.flushAll(); File(app.filesDir, "ukuraja.json").delete()
         return AppModel(app, preload = false)
     }
 
@@ -126,7 +126,7 @@ class ScreenshotTest {
      * A parcel label held up to the scanner (the preview, 3:4): the resi's Code 128 in the window, the order number's
      * barcode above it and a QR code beside. Returns the picture and the two barcodes' boxes as fractions.
      */
-    private fun labelPhoto(): Triple<Bitmap, Seen, Seen> {
+    private fun labelPhoto(withResi: Boolean = true): Triple<Bitmap, Seen, Seen> {
         val w = 960; val h = 1280
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -140,13 +140,15 @@ class ScreenshotTest {
             for (i in 0 until m.width) if (m.get(i, 0)) c.drawRect(x + i * unit, y, x + (i + 1) * unit, y + bh, p)
             return Seen(text, Barcode.FORMAT_CODE_128, x / w, y / h, (x + bw) / w, (y + bh) / h)
         }
-        val order = bars("ORD99120034", 90f, 205f, 420f, 90f)
-        p.typeface = Typeface.DEFAULT_BOLD; p.textSize = 30f; c.drawText("No. Order ORD99120034", 90f, 335f, p)
+        val order = bars("261124QWERTYU1", 90f, 205f, 420f, 90f)
+        p.typeface = Typeface.DEFAULT_BOLD; p.textSize = 30f; c.drawText("No. Pesanan 261124QWERTYU1", 90f, 335f, p)
         val qr = MultiFormatWriter().encode("https://anteraja.id", BarcodeFormat.QR_CODE, 0, 0)
         val qs = 200f / qr.width
         for (y in 0 until qr.height) for (x in 0 until qr.width) if (qr.get(x, y)) c.drawRect(680 + x * qs, 170 + y * qs, 680 + (x + 1) * qs, 170 + (y + 1) * qs, p)
-        val resi = bars("TSA-80745081104", 110f, 520f, 740f, 190f)
-        p.textSize = 44f; c.drawText("TSA-80745081104", 300f, 770f, p)
+        // the label's middle: the resi, or (a label read the wrong way round) another order number
+        val mid = if (withResi) "11009876543210" else "587200000012345678"
+        val resi = bars(mid, 110f, 520f, 740f, 190f)
+        p.textSize = 44f; c.drawText(mid, if (withResi) 300f else 250f, 770f, p)
         p.typeface = Typeface.DEFAULT; p.textSize = 30f; p.color = 0xFF333333.toInt()
         listOf("Penerima: Budi S.", "Jl. Melati No. 12, Bekasi Timur", "Berat: 2,4 kg · REG").forEachIndexed { i, t -> c.drawText(t, 90f, 880f + i * 50, p) }
         return Triple(bmp, order, resi)
@@ -155,13 +157,13 @@ class ScreenshotTest {
     private fun records(dir: File, evidence: File?): List<Measurement> {
         val now = System.currentTimeMillis()
         return listOf(
-            Measurement(resi = "TSA-80745081104", lengthCm = 40.1, widthCm = 30.0, heightCm = 20.0, scaleKg = 2.35, status = Status.OK, confidence = 100,
+            Measurement(resi = "11009876543210", lengthCm = 40.1, widthCm = 30.0, heightCm = 20.0, scaleKg = 2.35, status = Status.OK, confidence = 100,
                 photo = evidence?.path, scaleSource = "Marker A4", cameraM = 1.30, createdAt = now - 60_000, lat = -6.2384, lon = 106.9756, gpsM = 8f, operator = "Andi"),
-            Measurement(resi = "TSA-80745081187", lengthCm = 62.0, widthCm = 41.5, heightCm = 35.0, scaleKg = 8.4, status = Status.OK, confidence = 94,
+            Measurement(resi = "51001234567890", lengthCm = 62.0, widthCm = 41.5, heightCm = 35.0, scaleKg = 8.4, status = Status.OK, confidence = 94,
                 photo = evidence?.path, scaleSource = "Marker A3", cameraM = 1.42, createdAt = now - 25 * 60_000, operator = "Andi"),
-            Measurement(resi = "TSA-80745081190", lengthCm = 0.0, widthCm = 0.0, heightCm = 0.0, status = Status.HUB, confidence = 0,
+            Measurement(resi = "11005556667778", lengthCm = 0.0, widthCm = 0.0, heightCm = 0.0, status = Status.HUB, confidence = 0,
                 note = "Bentuk tidak beraturan / lunak", createdAt = now - 50 * 60_000, operator = "Andi"),
-            Measurement(resi = "TSA-80745081201", lengthCm = 25.4, widthCm = 18.2, heightCm = 9.6, scaleKg = 0.8, status = Status.CHECK, confidence = 60,
+            Measurement(resi = "51002468013579", lengthCm = 25.4, widthCm = 18.2, heightCm = 9.6, scaleKg = 0.8, status = Status.CHECK, confidence = 60,
                 photo = evidence?.path, scaleSource = "AI + skala dari 6 foto marker", cameraM = 1.24, createdAt = now - 80 * 60_000, operator = "Andi"),
         ).also { dir.mkdirs() }
     }
@@ -185,20 +187,41 @@ class ScreenshotTest {
         records(dir, ev).forEach { m.store.save(it) }
         m.store.update { it.copy(operator = "Andi · Counter Bekasi") }
         screen("01_beranda", m, Screen.Home)
+        // after the app stopped by itself: when, why (Android's own record), the log to send
+        m.lastExit = id.ukuraja.app.data.Diagnostics.Exit(System.currentTimeMillis() - 3_600_000, "LOW_MEMORY", null, 0, 0, true)
+        screen("01e_beranda_setelah_tertutup", m, Screen.Home)
+        m.lastExit = null
         // the label scanner: aiming (the order number's barcode is outside the window, so it is not taken), then read
         val (label, order, resiBox) = labelPhoto()
-        val aiming = ResiReader().offer(listOf(order), 0)
+        val rule = id.ukuraja.app.data.ResiRule.of(id.ukuraja.app.data.Settings())
+        val aiming = ResiReader(rule = rule).offer(listOf(order), 0)
         assertEquals(Hint.MOVE_INTO_WINDOW, aiming.hint)
         shot("01b_scan_resi") {
-            ScanChrome(ScanStep(null, null, emptyList(), Hint.AIM), true, true, false, false, null, {}, {}, {}, {}) {
+            ScanChrome(ScanStep(null, null, emptyList(), Hint.AIM), true, true, false, false, null, rule, {}, {}, {}, {}, {}) {
                 Image(label.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
-        val read = ResiReader().offer(listOf(order, resiBox), 0)
-        assertEquals("TSA-80745081104", read.resi)
+        val read = ResiReader(rule = rule).offer(listOf(order, resiBox), 0)
+        assertEquals("11009876543210", read.resi)
         shot("01c_scan_resi_terbaca") {
-            ScanChrome(read, true, true, false, false, null, {}, {}, {}, {}) {
+            ScanChrome(read, true, true, false, false, null, rule, {}, {}, {}, {}, {}) {
                 Image(label.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        // only the order number in view for a while: said so, with the codes read to choose from
+        val (other, order2, mid2) = labelPhoto(withResi = false)
+        val onlyOrder = ResiReader(rule = rule).run { offer(listOf(order2, mid2), 0); offer(listOf(order2, mid2), 1300) }
+        assertEquals(Hint.NOT_RESI, onlyOrder.hint)
+        assertEquals(2, onlyOrder.choices.size)
+        shot("01d_scan_bukan_resi") {
+            ScanChrome(onlyOrder, true, true, false, false, null, rule, {}, {}, {}, {}, {}) {
+                Image(other.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        // the choice offered: the codes read, each with why it is not a resi
+        shot("01f_scan_pilih_nomor") {
+            Column(Modifier.padding(24.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(androidx.compose.ui.graphics.Color.White).padding(20.dp)) {
+                id.ukuraja.app.ui.ResiChoiceList(onlyOrder.choices, rule) {}
             }
         }
         listOf("siapkan", "scan", "taruh", "posisi", "foto", "ketuk", "hasil").forEachIndexed { i, n -> screen("02_panduan_ukur_${i + 1}_$n", m, Screen.Guide(i)) }
@@ -209,30 +232,39 @@ class ScreenshotTest {
         val det = withMarker.shot.markers.first()
         val lm = LiveMarkerState(det.id, det.sidePx, q, 0L, big = true)
         shot("03_kamera_marker_terbaca") {
-            PhotoCameraChrome("Ukur paket", "Resi TSA-80745081104 · foto dari pojok paket", live, lm, false, null, emptyList(), {}, {}, {}, {}) {
+            PhotoCameraChrome("Ukur paket", "Resi 11009876543210 · foto dari pojok paket", live, lm, false, null, emptyList(), {}, {}, {}, {}) {
                 Image(withMarker.pic.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
         val noMarker = measure(Scene(marker = false))
         shot("04_kamera_belum_siap") {
-            PhotoCameraChrome("Ukur paket", "Resi TSA-80745081104 · foto dari pojok paket", PhotoCamera.Live(18f, false, 120.0, "1280×960"), null, false, null, emptyList(), {}, {}, {}, {}) {
+            PhotoCameraChrome("Ukur paket", "Resi 11009876543210 · foto dari pojok paket", PhotoCamera.Live(18f, false, 120.0, "1280×960"), null, false, null, emptyList(), {}, {}, {}, {}) {
                 Image(noMarker.pic.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
         shot("05a_proses") {
             PhotoShotView(withMarker.shot.copy(result = null, mask = null, tint = null, outline = null, stage = "Memotong paket…"), listOf(withMarker.shot), null,
-                "Resi TSA-80745081104 · 1 foto", 6000, null, {}, { _, _ -> }, {}, {}, {}, {}, {})
+                "Resi 11009876543210 · 1 foto", 6000, null, {}, { _, _, _ -> }, {}, {}, {}, {}, {})
         }
         shot("05_hasil_dengan_marker") {
-            PhotoShotView(withMarker.shot, listOf(withMarker.shot), r, "Resi TSA-80745081104 · 1 foto", 6000, "Marker A4", {}, { _, _ -> }, {}, {}, {}, {}, {})
+            PhotoShotView(withMarker.shot, listOf(withMarker.shot), r, "Resi 11009876543210 · 1 foto", 6000, "Marker A4", {}, { _, _, _ -> }, {}, {}, {}, {}, {})
         }
         val r0 = noMarker.result
         println(String.format(Locale.US, "without the marker: %.1f x %.1f x %.1f cm, score %d, ok %b", r0.lengthCm, r0.widthCm, r0.heightCm, r0.confidence, r0.ok))
         assertFalse(r0.markerUsed()); assertFalse(r0.ok)
         shot("06_hasil_tanpa_marker") {
-            PhotoShotView(noMarker.shot, listOf(noMarker.shot), r0, "Resi TSA-80745081187 · 1 foto", 6000, "AI (tanpa marker)", {}, { _, _ -> }, {}, {}, {}, {}, {})
+            PhotoShotView(noMarker.shot, listOf(noMarker.shot), r0, "Resi 51001234567890 · 1 foto", 6000, "AI (tanpa marker)", {}, { _, _, _ -> }, {}, {}, {}, {}, {})
         }
-        m.draft = Draft("TSA-80745081104", PhotoOutcome(r.lengthCm, r.widthCm, r.heightCm, r.confidence, Status.OK, ev.path, dir.path, "Marker A4", r.cameraHeightM, 1))
+        // two photos of the parcel: the second left out of the size (its tick off), the first shown
+        val second = withMarker.shot.copy(index = 1, included = false, result = r.copy(lengthCm = 46.5, widthCm = 33.0, heightCm = 24.0, confidence = 60, ok = false))
+        val shotsTwo = listOf(withMarker.shot, second)
+        shot("05b_hasil_dua_foto") {
+            PhotoShotView(withMarker.shot, shotsTwo, r, "Resi 11009876543210 · 2 foto", 6000, "Marker A4", {}, { _, _, _ -> }, {}, {}, {}, {}, {})
+        }
+        shot("05c_daftar_foto") {
+            Column(Modifier.padding(16.dp)) { id.ukuraja.app.ui.PhotoList(shotsTwo, 0, {}, {}, { _, _ -> }, {}, {}) }
+        }
+        m.draft = Draft("11009876543210", PhotoOutcome(r.lengthCm, r.widthCm, r.heightCm, r.confidence, Status.OK, ev.path, dir.path, "Marker A4", r.cameraHeightM, 1))
         screen("07_berat", m, Screen.Weight)
         screen("08_tersimpan", m, Screen.Saved(m.store.measurements.value.first().id))
         screen("09_riwayat", m, Screen.History)

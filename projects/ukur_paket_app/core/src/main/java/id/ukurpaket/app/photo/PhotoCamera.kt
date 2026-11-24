@@ -121,6 +121,7 @@ class PhotoCamera(private val ctx: Context, private val cb: Callback) {
         fun onFrame(luma: ByteArray, w: Int, h: Int, rotation: Int)
     }
     @Volatile var preview: PreviewListener? = null
+    private var previewBuf: ByteArray? = null
 
     @SuppressLint("MissingPermission")
     fun open(texture: SurfaceTexture) {
@@ -301,7 +302,8 @@ class PhotoCamera(private val ctx: Context, private val cb: Callback) {
         try {
             if (++frames % 8 == 1) brightness = CameraFrames.meanLuma(img)
             if (pending == null) {
-                preview?.let { l -> if (frames % PREVIEW_EVERY == 0 && l.wants()) l.onFrame(CameraFrames.luma(img), img.width, img.height, rotation) }
+                // one buffer for the live check: the listener takes no new frame until it is done with this one (wants())
+                preview?.let { l -> if (frames % PREVIEW_EVERY == 0 && l.wants()) l.onFrame(CameraFrames.luma(img, previewBuf).also { previewBuf = it }, img.width, img.height, rotation) }
                 return
             }
             when (phase) {
