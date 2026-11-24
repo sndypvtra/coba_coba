@@ -8,6 +8,9 @@ import android.os.Looper
 import android.view.HapticFeedbackConstants
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +92,7 @@ private fun LiveScanner(model: AppModel) {
     var choosing by remember { mutableStateOf<List<Choice>?>(null) }
     val rule = remember { ResiRule.of(model.store.settings.value) }
     val cam = remember {
-        ScanCamera(ctx, ResiReader(rule = rule), object : ScanCamera.Callback {
+        ScanCamera(ctx, ResiReader(window = Window.ALL, rule = rule), object : ScanCamera.Callback {
             override fun onReady(hasTorch: Boolean) { ready = true; torchAvailable = hasTorch }
             override fun onStep(step: ScanStep) { stepState.value = step }
             override fun onChoose(choices: List<Choice>) { choosing = choices }
@@ -122,7 +125,7 @@ private fun LiveScanner(model: AppModel) {
         onChoose = { cam.stop(); choosing = step.choices }) {
         AndroidView(factory = { c ->
             PreviewView(c).apply {
-                scaleType = PreviewView.ScaleType.FIT_CENTER
+                scaleType = PreviewView.ScaleType.FILL_CENTER          // the strip: the middle band of the frame
                 implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                 cam.bind(owner, this)
             }
@@ -190,20 +193,57 @@ internal fun ScanChrome(step: ScanStep, ready: Boolean, hasTorch: Boolean, torch
                 Sym(if (torch) "flashlight_on" else "flashlight_off", 22.dp, if (torch) C.onYellow else C.ink, filled = torch)
             }
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
-            val pw = min(maxWidth.value, maxHeight.value * 3f / 4f).dp
-            Box(Modifier.size(pw, (pw.value * 4f / 3f).dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column {
+                T("Arahkan kotak ke barcode resi", 17.sp, FontWeight.Bold)
+                T("Hanya barcode di dalam kotak yang dibaca. Barcode pesanan dan QR di luar kotak tidak terbaca.", 12.5.sp, color = C.t2)
+            }
+            // the camera as a wide window round one barcode: what is outside it is neither shown nor read (ScanCamera.STRIP)
+            Box(Modifier.fillMaxWidth().aspectRatio(ScanCamera.STRIP_ASPECT).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
                 preview()
                 val t = loopClock(2000, still = 0.25f)
-                Canvas(Modifier.fillMaxSize()) { scanOverlay(step, Window.DEFAULT, t) }
-                if (dark && hasTorch && !torch) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                Canvas(Modifier.fillMaxSize()) { scanOverlay(step, ScanCamera.stripInWindow(), t) }
+                if (dark && hasTorch && !torch) Box(Modifier.align(Alignment.TopStart).padding(6.dp)) {
                     Chip("Gelap: nyalakan senter", Tone.RED, "flashlight_on", onTorch)
                 }
             }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (error != null) Banner(error, C.redL, C.red, "error") else ScanHint(step, ready, rule, onChoose)
+            LabelGuide()
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             SecondaryButton("Ketik resi", "keyboard", Modifier.fillMaxWidth(), onClick = onType)
+        }
+    }
+}
+
+/** Which barcode on a label is the resi: a small drawing of a label, the resi's barcode outlined, the others crossed. */
+@Composable
+private fun LabelGuide() {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(96.dp, 120.dp)) {
+            val w = size.width; val h = size.height
+            drawRoundRect(Color(0xFFF8FAFC), Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+            drawRoundRect(C.line, Offset.Zero, size, androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
+            fun bars(x: Float, y: Float, bw: Float, bh: Float, c: Color) {
+                var cx = x; var i = 0
+                while (cx < x + bw) { val ww = if (i % 3 == 0) 2.5f else 1.2f; if (i % 2 == 0) drawRect(c, Offset(cx, y), Size(ww * density * 0.6f, bh)); cx += (ww + 1.4f) * density * 0.6f; i++ }
+            }
+            bars(w * 0.1f, h * 0.08f, w * 0.45f, h * 0.1f, C.t3)                         // the order number's barcode
+            drawRect(C.t3, Offset(w * 0.66f, h * 0.06f), Size(w * 0.24f, w * 0.24f))      // the QR
+            for ((x, y) in listOf(w * 0.1f to h * 0.08f, w * 0.66f to h * 0.06f)) {      // crossed: not read
+                val sx = if (x < w / 2) w * 0.45f else w * 0.24f; val sy = if (x < w / 2) h * 0.1f else w * 0.24f
+                drawLine(C.red, Offset(x - 2, y - 2), Offset(x + sx + 2, y + sy + 2), 2.dp.toPx())
+            }
+            bars(w * 0.12f, h * 0.38f, w * 0.76f, h * 0.2f, C.ink)                         // the resi's barcode
+            drawRoundRect(C.green, Offset(w * 0.06f, h * 0.33f), Size(w * 0.88f, h * 0.36f), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(2.5.dp.toPx()))
+            drawRect(C.t2, Offset(w * 0.28f, h * 0.62f), Size(w * 0.44f, h * 0.035f))      // its number
+            for (i in 0 until 3) drawRect(C.line, Offset(w * 0.1f, h * (0.76f + i * 0.07f)), Size(w * (0.7f - i * 0.15f), h * 0.03f))
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            T("Barcode resi", 14.sp, FontWeight.SemiBold)
+            T("Biasanya barcode paling besar, dengan nomor resi tercetak di bawahnya.", 12.5.sp, color = C.t2)
+            T("Nomor pesanan, QR, dan kode sortir bukan resi.", 12.5.sp, color = C.t2)
         }
     }
 }
@@ -246,7 +286,7 @@ private fun DrawScope.scanOverlay(step: ScanStep, w: Window, t: Float) {
         addRect(Rect(Offset.Zero, size))
         addRect(win)
     }
-    drawPath(dim, Color.Black.copy(alpha = 0.45f))
+    drawPath(dim, Color.Black.copy(alpha = 0.6f))
     // green only for the number taken; a code being read is white, one that is not a resi orange
     val done = step.resi != null
     val found = done
@@ -264,11 +304,12 @@ private fun DrawScope.scanOverlay(step: ScanStep, w: Window, t: Float) {
         drawLine(C.brand.copy(alpha = 0.25f), Offset(win.left + 12.dp.toPx(), y), Offset(win.right - 12.dp.toPx(), y), 8.dp.toPx())
         drawLine(C.brand, Offset(win.left + 12.dp.toPx(), y), Offset(win.right - 12.dp.toPx(), y), 2.dp.toPx())
     }
-    step.others.forEach { box(it, Color.White.copy(alpha = 0.7f), 2.dp.toPx()) }
-    step.target?.let { box(it, when { done -> C.live; step.hint == Hint.NOT_RESI -> C.warn; else -> Color.White }, 3.dp.toPx()) }
+    // the codes found, as fractions of the strip, drawn where the strip is in the window
+    step.others.forEach { box(it, win, Color.White.copy(alpha = 0.7f), 2.dp.toPx()) }
+    step.target?.let { box(it, win, when { done -> C.live; step.hint == Hint.NOT_RESI -> C.warn; else -> Color.White }, 3.dp.toPx()) }
 }
 
-private fun DrawScope.box(s: Seen, color: Color, width: Float) {
-    drawRect(color, Offset(s.left * size.width, s.top * size.height),
-        Size((s.right - s.left) * size.width, (s.bottom - s.top) * size.height), style = Stroke(width))
+private fun DrawScope.box(s: Seen, win: Rect, color: Color, width: Float) {
+    drawRect(color, Offset(win.left + s.left * win.width, win.top + s.top * win.height),
+        Size((s.right - s.left) * win.width, (s.bottom - s.top) * win.height), style = Stroke(width))
 }

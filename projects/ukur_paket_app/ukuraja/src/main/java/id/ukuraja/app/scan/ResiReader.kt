@@ -23,6 +23,9 @@ data class Window(val left: Float, val top: Float, val right: Float, val bottom:
     companion object {
         /** A wide band across the middle of the 3:4 preview: a label's barcode is wider than tall. */
         val DEFAULT = Window(0.08f, 0.35f, 0.92f, 0.65f)
+
+        /** All of the picture: the scanner reads only its strip (ScanCamera), so everything in it is in the window. */
+        val ALL = Window(0f, 0f, 1f, 1f)
     }
 }
 

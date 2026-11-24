@@ -29,6 +29,11 @@ import id.ukuraja.app.ui.PhotoFlow
 import id.ukuraja.app.ui.PhotoOutcome
 import id.ukuraja.app.ui.PhotoShotUi
 import id.ukuraja.app.ui.PhotoShotView
+import id.ukuraja.app.ui.PickActions
+import id.ukuraja.app.ui.PickPoint
+import id.ukuraja.app.ui.MarkMode
+import id.ukuraja.app.scan.ScanCamera
+import id.ukurpaket.app.measure.Mask
 import id.ukuraja.app.ui.ScanChrome
 import id.ukuraja.app.ui.ExcelChoices
 import id.ukuraja.app.ui.T
@@ -154,6 +159,20 @@ class ScreenshotTest {
         return Triple(bmp, order, resi)
     }
 
+    /** What the scanner's window shows of the 3:4 picture: the full width, the band round the strip. */
+    private fun window(full: Bitmap): Bitmap {
+        val band = 3f / (4f * ScanCamera.STRIP_ASPECT); val top = ((0.5f - band / 2) * full.height).toInt()
+        return Bitmap.createBitmap(full, 0, top, full.width, (band * full.height).toInt())
+    }
+
+    /** A barcode's box as ML Kit gives it from the strip it reads: fractions of the strip. */
+    private fun inStrip(s: Seen): Seen {
+        val st = ScanCamera.STRIP
+        val fx = { v: Float -> (v - st.left) / (st.right - st.left) }
+        val fy = { v: Float -> (v - st.top) / (st.bottom - st.top) }
+        return s.copy(left = fx(s.left), top = fy(s.top), right = fx(s.right), bottom = fy(s.bottom))
+    }
+
     private fun records(dir: File, evidence: File?): List<Measurement> {
         val now = System.currentTimeMillis()
         return listOf(
@@ -191,31 +210,37 @@ class ScreenshotTest {
         m.lastExit = id.ukuraja.app.data.Diagnostics.Exit(System.currentTimeMillis() - 3_600_000, "LOW_MEMORY", null, 0, 0, true)
         screen("01e_beranda_setelah_tertutup", m, Screen.Home)
         m.lastExit = null
-        // the label scanner: aiming (the order number's barcode is outside the window, so it is not taken), then read
+        // the label scanner: only the strip is shown and read, so the order number's barcode above it never reaches ML Kit
         val (label, order, resiBox) = labelPhoto()
         val rule = id.ukuraja.app.data.ResiRule.of(id.ukuraja.app.data.Settings())
-        val aiming = ResiReader(rule = rule).offer(listOf(order), 0)
-        assertEquals(Hint.MOVE_INTO_WINDOW, aiming.hint)
+        val st = ScanCamera.STRIP
+        assertFalse("the order number is outside the strip", order.top >= st.top && order.bottom <= st.bottom)
+        assertTrue("the resi is inside it", resiBox.top >= st.top && resiBox.bottom <= st.bottom)
+        val labelWindow = window(label)
         shot("01b_scan_resi") {
             ScanChrome(ScanStep(null, null, emptyList(), Hint.AIM), true, true, false, false, null, rule, {}, {}, {}, {}, {}) {
-                Image(label.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Image(labelWindow.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
-        val read = ResiReader(rule = rule).offer(listOf(order, resiBox), 0)
+        val read = ResiReader(window = id.ukuraja.app.scan.Window.ALL, rule = rule).offer(listOf(inStrip(resiBox)), 0)
         assertEquals("11009876543210", read.resi)
         shot("01c_scan_resi_terbaca") {
             ScanChrome(read, true, true, false, false, null, rule, {}, {}, {}, {}, {}) {
-                Image(label.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Image(labelWindow.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
-        // only the order number in view for a while: said so, with the codes read to choose from
+        // a label read the wrong way round: the strip over another order number for a while (the phone passed over the
+        // first one on the way): said so, with the codes read to choose from
         val (other, order2, mid2) = labelPhoto(withResi = false)
-        val onlyOrder = ResiReader(rule = rule).run { offer(listOf(order2, mid2), 0); offer(listOf(order2, mid2), 1300) }
+        val passing = order2.copy(top = 0.42f, bottom = 0.5f)              // the order barcode, while the strip went over it
+        val onlyOrder = ResiReader(window = id.ukuraja.app.scan.Window.ALL, rule = rule).run {
+            offer(listOf(inStrip(passing)), 0); offer(listOf(inStrip(mid2)), 600); offer(listOf(inStrip(mid2)), 1300)
+        }
         assertEquals(Hint.NOT_RESI, onlyOrder.hint)
         assertEquals(2, onlyOrder.choices.size)
         shot("01d_scan_bukan_resi") {
             ScanChrome(onlyOrder, true, true, false, false, null, rule, {}, {}, {}, {}, {}) {
-                Image(other.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Image(window(other).asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
         // the choice offered: the codes read, each with why it is not a resi
@@ -244,25 +269,50 @@ class ScreenshotTest {
         }
         shot("05a_proses") {
             PhotoShotView(withMarker.shot.copy(result = null, mask = null, tint = null, outline = null, stage = "Memotong paket…"), listOf(withMarker.shot), null,
-                "Resi 11009876543210 · 1 foto", 6000, null, {}, { _, _, _ -> }, {}, {}, {}, {}, {})
+                "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {})
         }
         shot("05_hasil_dengan_marker") {
-            PhotoShotView(withMarker.shot, listOf(withMarker.shot), r, "Resi 11009876543210 · 1 foto", 6000, "Marker A4", {}, { _, _, _ -> }, {}, {}, {}, {}, {})
+            PhotoShotView(withMarker.shot, listOf(withMarker.shot), r, "Resi 11009876543210 · 1 foto", 6000, "Marker A4", PickActions.NONE, {}, {}, {}, {}, {}, {})
         }
         val r0 = noMarker.result
         println(String.format(Locale.US, "without the marker: %.1f x %.1f x %.1f cm, score %d, ok %b", r0.lengthCm, r0.widthCm, r0.heightCm, r0.confidence, r0.ok))
         assertFalse(r0.markerUsed()); assertFalse(r0.ok)
         shot("06_hasil_tanpa_marker") {
-            PhotoShotView(noMarker.shot, listOf(noMarker.shot), r0, "Resi 51001234567890 · 1 foto", 6000, "AI (tanpa marker)", {}, { _, _, _ -> }, {}, {}, {}, {}, {})
+            PhotoShotView(noMarker.shot, listOf(noMarker.shot), r0, "Resi 51001234567890 · 1 foto", 6000, "AI (tanpa marker)", PickActions.NONE, {}, {}, {}, {}, {}, {})
         }
         // two photos of the parcel: the second left out of the size (its tick off), the first shown
         val second = withMarker.shot.copy(index = 1, included = false, result = r.copy(lengthCm = 46.5, widthCm = 33.0, heightCm = 24.0, confidence = 60, ok = false))
         val shotsTwo = listOf(withMarker.shot, second)
         shot("05b_hasil_dua_foto") {
-            PhotoShotView(withMarker.shot, shotsTwo, r, "Resi 11009876543210 · 2 foto", 6000, "Marker A4", {}, { _, _, _ -> }, {}, {}, {}, {}, {})
+            PhotoShotView(withMarker.shot, shotsTwo, r, "Resi 11009876543210 · 2 foto", 6000, "Marker A4", PickActions.NONE, {}, {}, {}, {}, {}, {})
         }
         shot("05c_daftar_foto") {
             Column(Modifier.padding(16.dp)) { id.ukuraja.app.ui.PhotoList(shotsTwo, 0, {}, {}, { _, _ -> }, {}, {}) }
+        }
+        // marking: a tap that cut out only part of the carton, then put right with a point, and with the box
+        val full = withMarker.shot.mask!!
+        val fb = full.bounds()!!
+        val midX = (fb[0] + fb[2]) / 2
+        val part = Mask(full.w, full.h, BooleanArray(full.w * full.h) { i -> full.bits[i] && i % full.w < midX })
+        fun cutOut(mk: Mask) = withMarker.shot.copy(mask = mk, tint = PhotoFlow.tint(mk), outline = mk.outline().flatMap { listOf(it.a / mk.w, it.b / mk.h) })
+        val partial = cutOut(part).copy(tap = listOf((fb[0] + midX) / 2f, (fb[1] + fb[3]) / 2f), result = null)
+        shot("05d_tandai_sebagian") {
+            PhotoShotView(partial, listOf(partial), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {})
+        }
+        val added = partial.copy(extra = listOf(PickPoint((midX + fb[2]) / 2f, (fb[1] + fb[3]) / 2f, true), PickPoint(fb[2] + 30f, fb[3] + 40f, false)),
+            stage = "Memotong paket…")
+        shot("05e_tandai_tambah_buang") {
+            PhotoShotView(added, listOf(added), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.ADD)
+        }
+        val m4 = (fb[2] - fb[0]) * 0.04f
+        val boxed = withMarker.shot.copy(tap = null, box = listOf(fb[0] - m4, fb[1] - m4, fb[2] + m4, fb[3] + m4))
+        shot("05f_tandai_kotak") {
+            PhotoShotView(boxed, listOf(boxed), r, "Resi 11009876543210 · 1 foto", 6000, "Marker A4", PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.BOX)
+        }
+        // the box being dragged: the cut-out follows, the size comes when the finger lifts
+        val dragging = cutOut(part).copy(tap = null, box = listOf(fb[0] - m4, fb[1] - m4, midX + 10f, fb[3] + m4), result = null, draft = true)
+        shot("05g_tandai_kotak_digeser") {
+            PhotoShotView(dragging, listOf(dragging), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.BOX)
         }
         m.draft = Draft("11009876543210", PhotoOutcome(r.lengthCm, r.widthCm, r.heightCm, r.confidence, Status.OK, ev.path, dir.path, "Marker A4", r.cameraHeightM, 1))
         screen("07_berat", m, Screen.Weight)

@@ -117,6 +117,9 @@ internal fun simplifyClosed(pts: List<P2>, eps: Float): List<P2> {
     return pts.filterIndexed { i, _ -> keep[i] }
 }
 
+/** A point given to the cut-out: on the parcel ([positive]) or on what is not the parcel. */
+data class PromptPoint(val x: Float, val y: Float, val positive: Boolean)
+
 /** The image encoder's output for one picture; prompts are decoded against it in a few milliseconds. */
 class Embedding internal constructor(internal val data: FloatArray, val w: Int, val h: Int, internal val scale: Float)
 
@@ -191,6 +194,22 @@ class Segmenter(encoder: ByteArray, decoder: ByteArray, threads: Int = 4, xnnpac
     /** The parcel inside a drawn box (the fix when a tap only picks part of it). */
     fun box(e: Embedding, x0: Float, y0: Float, x1: Float, y1: Float): Mask =
         decode(e, floatArrayOf(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)), floatArrayOf(2f, 3f))
+
+    /**
+     * The courier's corrections together: points on the parcel ([PromptPoint.positive]) and on what is not the parcel,
+     * with or without a box round it. All three answers, best first: a cut-out that only took part of the parcel is
+     * extended by a point on the missing part, or by a box, without starting again.
+     */
+    fun prompt(e: Embedding, points: List<PromptPoint>, box: FloatArray? = null): List<Mask> {
+        require(points.isNotEmpty() || box != null) { "a prompt needs a point or a box" }
+        val pts = ArrayList<Float>(2 * points.size + 4); val labels = ArrayList<Float>(points.size + 2)
+        for (p in points) { pts += p.x; pts += p.y; labels += if (p.positive) 1f else 0f }
+        if (box != null) {
+            pts += min(box[0], box[2]); pts += min(box[1], box[3]); pts += max(box[0], box[2]); pts += max(box[1], box[3])
+            labels += 2f; labels += 3f
+        } else { pts += 0f; pts += 0f; labels += -1f }          // no box: SAM's padding point
+        return decodeAll(e, pts.toFloatArray(), labels.toFloatArray()).sortedByDescending { it.score }
+    }
 
     /** All three answers (whole / part / sub-part) to a box, for choosing the one that matches the object followed. */
     fun boxAll(e: Embedding, x0: Float, y0: Float, x1: Float, y1: Float): List<Mask> =

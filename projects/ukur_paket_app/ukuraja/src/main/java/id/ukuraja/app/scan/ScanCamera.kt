@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
  *
  * The callbacks come on the main thread.
  */
-class ScanCamera(private val ctx: Context, private val reader: ResiReader, private val cb: Callback) {
+class ScanCamera(private val ctx: Context, private val reader: ResiReader, private val cb: Callback, private val strip: Window = STRIP) {
     interface Callback {
         fun onReady(hasTorch: Boolean)
         fun onStep(step: ScanStep)
@@ -132,10 +132,12 @@ class ScanCamera(private val ctx: Context, private val reader: ResiReader, priva
             main.execute { if (!closed) cb.onDark(dark) }
         }
         val rot = proxy.imageInfo.rotationDegrees
-        // ML Kit gives the boxes in the upright picture, which is the preview on screen
-        val uw = (if (rot % 180 == 0) proxy.width else proxy.height).toFloat()
-        val uh = (if (rot % 180 == 0) proxy.height else proxy.width).toFloat()
-        val task = try { sc.process(InputImage.fromMediaImage(media, rot)) } catch (e: Exception) { proxy.close(); return }
+        // only the strip shown on screen is read: barcodes above and below it (the order number, the QR) never reach
+        // ML Kit. The boxes come back in the upright strip, as fractions of it.
+        val (img, cw, ch) = try { cropToNv21(proxy, rot) } catch (e: Exception) { proxy.close(); return }
+        val uw = (if (rot % 180 == 0) cw else ch).toFloat()
+        val uh = (if (rot % 180 == 0) ch else cw).toFloat()
+        val task = try { sc.process(InputImage.fromByteArray(img, cw, ch, rot, InputImage.IMAGE_FORMAT_NV21)) } catch (e: Exception) { proxy.close(); return }
         task.addOnSuccessListener(main) { codes ->
             failures = 0
             if (closed || done) return@addOnSuccessListener
@@ -153,6 +155,30 @@ class ScanCamera(private val ctx: Context, private val reader: ResiReader, priva
         }.addOnCompleteListener(main) { proxy.close() }
     }
 
+    private var nv21: ByteArray? = null
+
+    /**
+     * The strip (upright fractions) cut out of the camera frame (sensor orientation) as NV21: the luma rows copied, the
+     * colour planes neutral (barcodes are read on brightness). One buffer reused: the next frame comes only after this
+     * one is read and closed.
+     */
+    private fun cropToNv21(proxy: ImageProxy, rot: Int): Triple<ByteArray, Int, Int> {
+        val sw = proxy.width; val sh = proxy.height
+        val (fx0, fy0, fx1, fy1) = sensorRect(strip, rot)
+        val x0 = ((fx0 * sw).toInt() and 1.inv()).coerceIn(0, sw - 2); val y0 = ((fy0 * sh).toInt() and 1.inv()).coerceIn(0, sh - 2)
+        val cw = (((fx1 * sw).toInt() - x0) and 1.inv()).coerceIn(2, sw - x0); val ch = (((fy1 * sh).toInt() - y0) and 1.inv()).coerceIn(2, sh - y0)
+        val size = cw * ch * 3 / 2
+        val out = nv21?.takeIf { it.size == size } ?: ByteArray(size).also { java.util.Arrays.fill(it, cw * ch, size, 128.toByte()); nv21 = it }
+        val pl = proxy.planes[0]; val buf = pl.buffer; val rs = pl.rowStride; val ps = pl.pixelStride
+        for (row in 0 until ch) {
+            val base = (y0 + row) * rs + x0 * ps
+            if (ps == 1) { buf.position(base); buf.get(out, row * cw, cw) }
+            else for (c in 0 until cw) out[row * cw + c] = buf.get(base + c * ps)
+        }
+        buf.rewind()
+        return Triple(out, cw, ch)
+    }
+
     private fun meanLuma(proxy: ImageProxy): Double {
         val pl = proxy.planes[0]; val buf = pl.buffer; val rs = pl.rowStride; val ps = pl.pixelStride
         var sum = 0L; var n = 0
@@ -166,6 +192,29 @@ class ScanCamera(private val ctx: Context, private val reader: ResiReader, priva
     }
 
     companion object {
+        /**
+         * The strip read, as fractions of the upright 3:4 frame: nearly the full width, a quarter of the height. Shown
+         * on screen as a wide window ([STRIP_ASPECT]) that holds one label barcode at 10–25 cm.
+         */
+        val STRIP = Window(0.04f, 0.38f, 0.96f, 0.62f)
+
+        /** The window on screen: the strip with a small margin round it (the preview fills it, centred). */
+        const val STRIP_ASPECT = 2.875f
+
+        /** The strip inside the window, as fractions of the window (for drawing what was found). */
+        fun stripInWindow(s: Window = STRIP, aspect: Float = STRIP_ASPECT): Window {
+            val band = 3f / (4f * aspect); val b0 = 0.5f - band / 2      // the part of the 3:4 frame the window shows
+            return Window(s.left, (s.top - b0) / band, s.right, (s.bottom - b0) / band)
+        }
+
+        /** An upright rectangle (fractions) in the camera's sensor orientation, rotated [rot] clockwise to upright. */
+        fun sensorRect(u: Window, rot: Int): FloatArray = when (((rot % 360) + 360) % 360) {
+            90 -> floatArrayOf(u.top, 1 - u.right, u.bottom, 1 - u.left)
+            180 -> floatArrayOf(1 - u.right, 1 - u.bottom, 1 - u.left, 1 - u.top)
+            270 -> floatArrayOf(1 - u.bottom, u.left, 1 - u.top, u.right)
+            else -> floatArrayOf(u.left, u.top, u.right, u.bottom)
+        }
+
         /** Mean brightness below which the screen suggests the torch. */
         const val DARK_LUMA = 45.0
     }

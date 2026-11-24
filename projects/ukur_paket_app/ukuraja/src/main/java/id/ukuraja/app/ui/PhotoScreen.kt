@@ -197,9 +197,8 @@ internal fun PhotoCameraChrome(title: String, subtitle: String, live: PhotoCamer
 private fun ShotScreen(model: AppModel, f: PhotoFlow, shot: PhotoShotUi, subtitle: String) {
     val settings by model.store.settings.collectAsState()
     var hub by remember { mutableStateOf(false) }
-    PhotoShotView(shot, f.shots, f.combined, subtitle, settings.divisor, f.combined?.let { f.scaleSource(it) },
+    PhotoShotView(shot, f.shots, f.combined, subtitle, settings.divisor, f.combined?.let { f.scaleSource(it) }, f,
         onBack = { model.back() },
-        onPick = { i, t, b -> f.pick(i, t, b) },
         onOpen = { f.current = it },
         onAdd = { f.current = null },
         onRetake = { f.remove(shot.index); f.current = null },
@@ -211,62 +210,55 @@ private fun ShotScreen(model: AppModel, f: PhotoFlow, shot: PhotoShotUi, subtitl
     if (hub) HubDialog(onDismiss = { hub = false }) { reason -> hub = false; model.markHub(reason) }
 }
 
-internal enum class PickMode { TAP, BOX }
-
 /**
- * One photo: pick the parcel (tap it, or drag a box round it), see its size, and manage the parcel's photos.
- * - A new tap or box is taken at any moment, also while the previous one is still being cut out or measured (the
- *   newest wins: PhotoFlow.pick). Before, the photo ignored touches during "Memotong paket…" and "Mengukur…".
- * - Tap and box can be switched at any time, also after a result; Hapus pilihan clears the selection.
- * - The touch handler always acts on the photo shown (before, after switching photos it could still act on the
- *   previous one).
- * - Each photo can be left out of the size, kept as the only one, or deleted, without retaking.
+ * One photo: the editor at the top (it never scrolls with the page: MarkEditor), the marking tools under it, and under
+ * those a panel that scrolls with the size, the photos of the parcel and the hub link; the buttons stay at the bottom.
  */
 @Composable
 internal fun PhotoShotView(
     shot: PhotoShotUi, shots: List<PhotoShotUi>, combined: PhotoResult?, subtitle: String, divisor: Int, scaleSource: String?,
-    onBack: () -> Unit, onPick: (Int, List<Float>?, List<Float>?) -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit, onRetake: () -> Unit,
+    actions: PickActions, onBack: () -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit, onRetake: () -> Unit,
     onUse: () -> Unit, onHub: () -> Unit, onRemove: (Int) -> Unit = {}, onInclude: (Int, Boolean) -> Unit = { _, _ -> }, onOnly: (Int) -> Unit = {},
+    initialMode: MarkMode = MarkMode.PICK,
 ) {
-    var mode by remember(shot.index) { mutableStateOf(if (shot.box != null) PickMode.BOX else PickMode.TAP) }
-    var drag by remember(shot.index) { mutableStateOf<FloatArray?>(null) }
+    var mode by remember(shot.index) { mutableStateOf(if (shot.box != null && initialMode == MarkMode.PICK) MarkMode.BOX else initialMode) }
     var deleting by remember { mutableStateOf<Int?>(null) }
     val index = shot.index
     val counted = shots.filter { it.included && it.result != null }
-    Column(Modifier.fillMaxSize()) {
-        TopBar("Ukur paket", subtitle, onBack = onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (combined != null) ResultCard(combined, counted.map { s -> shots.indexOf(s) + 1 to s.result!! }, shots.count { it.result != null }, divisor, scaleSource)
-            Box(Modifier.fillMaxWidth().heightIn(max = if (combined != null) 440.dp else 2000.dp), contentAlignment = Alignment.Center) {
-                ShotImage(shot, mode, drag,
-                    onTap = { x, y -> drag = null; onPick(index, listOf(x, y), null) },
-                    onDrag = { drag = it },
-                    onBox = { r -> drag = null; if (abs(r[2] - r[0]) > 12 && abs(r[3] - r[1]) > 12) onPick(index, null, r.toList()) })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val avail = maxHeight
+        val availW = maxWidth
+        Column(Modifier.fillMaxSize()) {
+            TopBar("Ukur paket", subtitle, onBack = onBack)
+            val aspect = shot.picture.width.toFloat() / shot.picture.height
+            val h = min((availW.value - 32) / aspect, avail.value * 0.46f).dp
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                MarkEditor(shot, mode, actions, Modifier.size((h.value * aspect).dp, h))
             }
-            // how to pick, always at hand
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Ketuk paket", if (mode == PickMode.TAP) Tone.BRAND else Tone.GREY, "touch_app") { mode = PickMode.TAP }
-                Chip("Tarik kotak", if (mode == PickMode.BOX) Tone.BRAND else Tone.GREY, "highlight_alt") { mode = PickMode.BOX }
-                if (shot.tap != null || shot.box != null) Chip("Hapus pilihan", Tone.GREY, "close") { drag = null; onPick(index, null, null) }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                MarkToolbar(mode, { mode = it }, actions.canUndo(index), { actions.undo(index) }, shot.picked, { actions.pick(index, Prompt()) })
             }
-            when {
-                shot.stage != null -> ProcessSteps(shot.stage, picked = shot.tap != null || shot.box != null)
-                shot.error != null -> Banner(shot.error, C.redL, C.red, "error")
-                shot.mask == null -> T(if (mode == PickMode.TAP) "Ketuk paketnya di foto." else "Tarik kotak di sekeliling paket.", 14.sp, FontWeight.SemiBold)
-                shot.result != null -> T("Kotak hijau = ukuran terbaca · garis kuning = marker. Salah pilih? Ketuk paket yang benar kapan saja, atau pakai Tarik kotak.",
-                    12.5.sp, color = C.t3)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    shot.stage != null -> ProcessSteps(shot.stage, picked = shot.picked)
+                    shot.error != null -> Banner(shot.error, C.redL, C.red, "error")
+                    shot.draft -> Banner("Lepas jari untuk mengukur ulang dengan kotak ini.", C.brandL, C.brandD, "crop_free")
+                    shot.mask == null -> T(if (mode == MarkMode.BOX) "Tarik kotak di sekeliling paket." else "Ketuk paketnya di foto.", 14.sp, FontWeight.SemiBold)
+                }
+                if (shot.edge) Banner("Paket menyentuh tepi foto: mungkin terpotong, ukuran bisa kurang. Ulangi foto dengan seluruh paket terlihat.", C.amberL, C.amber, "warning")
+                if (combined != null) ResultCard(combined, counted.map { s -> shots.indexOf(s) + 1 to s.result!! }, shots.count { it.result != null }, divisor, scaleSource)
+                if (shots.size > 1 || combined != null) PhotoList(shots, index, onOpen, onAdd, onInclude, onOnly, onDelete = { deleting = it })
+                TextButton(onClick = onHub) { T("Paket tidak bisa diukur? Tandai Ukur di Hub", 13.sp, color = C.t2) }
             }
-            if (shots.size > 1 || combined != null) PhotoList(shots, index, onOpen, onAdd, onInclude, onOnly, onDelete = { deleting = it })
-            TextButton(onClick = onHub) { T("Paket tidak bisa diukur? Tandai Ukur di Hub", 13.sp, color = C.t2) }
-        }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // a size from blurred photos only is not used: its distance is not known
-            if (combined != null) PrimaryButton(if (combined.blurred()) "Foto buram: ulangi foto" else "Pakai ukuran ini",
-                if (combined.blurred()) "refresh" else "arrow_forward", Modifier.fillMaxWidth()) { if (combined.blurred()) onRetake() else onUse() }
-            else if (shots.any { it.result != null }) Banner("Belum ada foto yang dicentang: centang foto yang ukurannya sesuai.", C.amberL, C.amber, "warning")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SmallAction("Ulangi foto", "refresh", Modifier.weight(1f)) { onRetake() }
-                SmallAction("Tambah foto", "add", Modifier.weight(1f)) { onAdd() }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // a size from blurred photos only is not used: its distance is not known
+                if (combined != null) PrimaryButton(if (combined.blurred()) "Foto buram: ulangi foto" else "Pakai ukuran ini",
+                    if (combined.blurred()) "refresh" else "arrow_forward", Modifier.fillMaxWidth()) { if (combined.blurred()) onRetake() else onUse() }
+                else if (shots.any { it.result != null }) Banner("Belum ada foto yang dicentang: centang foto yang ukurannya sesuai.", C.amberL, C.amber, "warning")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SmallAction("Ulangi foto", "refresh", Modifier.weight(1f)) { onRetake() }
+                    SmallAction("Tambah foto", "add", Modifier.weight(1f)) { onAdd() }
+                }
             }
         }
     }
@@ -286,56 +278,6 @@ private fun SmallAction(text: String, icon: String, modifier: Modifier, onClick:
         contentPadding = PaddingValues(horizontal = 6.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)) {
         Sym(icon, 20.dp, C.ink); Spacer(Modifier.width(4.dp))
         T(text, 14.sp, FontWeight.SemiBold, C.ink, maxLines = 1)
-    }
-}
-
-/** The photo with the cut-out, the measured box, the marker and the pick; taps and drags come back in picture pixels. */
-@Composable
-private fun ShotImage(shot: PhotoShotUi, mode: PickMode, drag: FloatArray?,
-                      onTap: (Float, Float) -> Unit, onDrag: (FloatArray) -> Unit, onBox: (FloatArray) -> Unit) {
-    val pic = shot.picture
-    var view by remember { mutableStateOf(IntSize(1, 1)) }
-    val k = pic.width.toFloat() / max(1, view.width)
-    val aspect = pic.width.toFloat() / pic.height
-    // the touch handler outlives recompositions: it must call the newest callbacks, which carry the photo now shown
-    val tapNow by rememberUpdatedState(onTap)
-    val dragNow by rememberUpdatedState(onDrag)
-    val boxNow by rememberUpdatedState(onBox)
-    val haptic = LocalHapticFeedback.current
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val w = min(maxWidth.value, maxHeight.value * aspect).dp
-        Box(Modifier.size(w, (w.value / aspect).dp).clip(RoundedCornerShape(12.dp)).onSizeChanged { view = it }
-            .pointerInput(shot.index, mode, k) {
-                if (mode == PickMode.TAP) detectTapGestures { o -> haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tapNow(o.x * k, o.y * k) }
-                else {
-                    var a = Offset.Zero; var b = Offset.Zero
-                    fun r() = floatArrayOf(min(a.x, b.x) * k, min(a.y, b.y) * k, max(a.x, b.x) * k, max(a.y, b.y) * k)
-                    detectDragGestures(onDragStart = { o -> a = o; b = o }, onDrag = { ch, _ -> ch.consume(); b = ch.position; dragNow(r()) }, onDragEnd = { boxNow(r()) })
-                }
-            }) {
-            Image(pic.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            shot.tint?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
-            Canvas(Modifier.fillMaxSize()) {
-                val s = size.width / pic.width
-                shot.markerFractions.forEach { drawQuad(it, size.width, size.height, C.yellow, 2.5.dp.toPx()) }
-                shot.outline?.takeIf { it.size >= 6 }?.let { o ->
-                    val path = Path().apply { moveTo(o[0] * size.width, o[1] * size.height); var i = 2; while (i + 1 < o.size) { lineTo(o[i] * size.width, o[i + 1] * size.height); i += 2 }; close() }
-                    drawPath(path, C.brand, style = Stroke(2.5f * density))
-                }
-                shot.result?.corners?.let { drawBox(it, size.width, size.height) }
-                (drag ?: shot.box?.toFloatArray())?.takeIf { shot.mask == null || drag != null }?.let { r ->
-                    drawRect(Color.White, Offset(r[0] * s, r[1] * s), Size((r[2] - r[0]) * s, (r[3] - r[1]) * s), style = Stroke(3.dp.toPx()))
-                }
-                shot.tap?.takeIf { shot.result == null }?.let { p ->
-                    drawCircle(Color.White, 9.dp.toPx(), Offset(p[0] * s, p[1] * s)); drawCircle(C.brand, 6.dp.toPx(), Offset(p[0] * s, p[1] * s))
-                }
-            }
-            Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Foto ${shot.index + 1} · ${shot.downDeg.toInt()}°", Tone.GREY, "photo_camera")
-                if (shot.markers.isNotEmpty()) Chip("Marker ${shot.markers.joinToString("+") { MarkerSheet.of(it.id)?.label ?: "?" }}", Tone.ACCENT, "qr_code_2")
-                if (!shot.still) Chip("HP bergoyang", Tone.WARN, "warning")
-            }
-        }
     }
 }
 
@@ -423,10 +365,11 @@ fun DrawScope.drawQuad(q: List<Float>, w: Float, h: Float, color: Color, width: 
     drawPath(p, color, style = Stroke(width, join = StrokeJoin.Round))
 }
 
-private fun DrawScope.drawBox(c: List<Float>, w: Float, h: Float) {
+/** The measured 3D box (corners as fractions), the edges that can be seen. */
+internal fun DrawScope.drawResultBox(c: List<Float>, w: Float, h: Float, stroke: Float) {
     if (c.size != 16) return
     fun p(i: Int) = Offset(c[2 * i] * w, c[2 * i + 1] * h)
-    for ((a, e) in PhotoFiles.EDGES) if (PhotoFiles.drawable(c, a) && PhotoFiles.drawable(c, e)) drawLine(Color(0xFF3CDC3C), p(a), p(e), strokeWidth = 2.5f * density)
+    for ((a, e) in PhotoFiles.EDGES) if (PhotoFiles.drawable(c, a) && PhotoFiles.drawable(c, e)) drawLine(Color(0xFF3CDC3C), p(a), p(e), strokeWidth = stroke)
 }
 
 /** The photos taken so far, the one shown outlined; the last tile takes another. */

@@ -74,10 +74,39 @@ data class PhotoShotUi(
     val markers: List<MarkerDetection> = emptyList(),
     /** Counted in the parcel's size (the courier can leave a photo out, or keep only one). */
     val included: Boolean = true,
+    /** Points added after the first tap: on a missing part of the parcel, or on what is not the parcel. */
+    val extra: List<PickPoint> = emptyList(),
+    /** The cut-out touches the photo's edge: the parcel is probably not all in the picture. */
+    val edge: Boolean = false,
+    /** The cut-out shown is a live preview while the box is moved (not measured yet). */
+    val draft: Boolean = false,
 ) {
+    /** Anything picked on this photo. */
+    val picked: Boolean get() = tap != null || box != null || extra.isNotEmpty()
+
     /** Each marker's corners as fractions of the picture (x, y × 4), for drawing. */
     val markerFractions: List<List<Float>>
         get() = if (lumaW == 0) emptyList() else markers.map { d -> d.flat().mapIndexed { i, v -> if (i % 2 == 0) v / lumaW else v / lumaH } }
+}
+
+/** A point the courier put on the photo, in picture pixels: on the parcel ([positive]) or on what is not the parcel. */
+data class PickPoint(val x: Float, val y: Float, val positive: Boolean)
+
+/** What one photo's selection is: the first tap, the points added since, the box. */
+data class Prompt(val tap: List<Float>? = null, val box: List<Float>? = null, val extra: List<PickPoint> = emptyList()) {
+    val empty: Boolean get() = tap == null && box == null && extra.isEmpty()
+}
+
+/** What the photo screen asks of the photo flow (the screenshot tests pass a stand-in). */
+interface PickActions {
+    /** A new selection on photo [index], cut out and measured. */
+    fun pick(index: Int, p: Prompt) {}
+    /** The box being moved: the cut-out follows, not measured until [pick]. */
+    fun preview(index: Int, p: Prompt) {}
+    fun undo(index: Int) {}
+    fun canUndo(index: Int): Boolean = false
+
+    companion object { val NONE = object : PickActions {} }
 }
 
 /**
@@ -85,7 +114,7 @@ data class PhotoShotUi(
  * (PhotoMeasure) with the camera height from the printed marker when one lies next to the parcel, else from the depth
  * model with what earlier marker photos taught (factor, standing height, focus). Several photos are combined (median).
  */
-class PhotoFlow(private val model: AppModel) {
+class PhotoFlow(private val model: AppModel) : PickActions {
     private val app get() = model.getApplication<Application>()
     var dir: File? = null; private set
     val shots = mutableStateListOf<PhotoShotUi>()
@@ -97,7 +126,7 @@ class PhotoFlow(private val model: AppModel) {
     private val embeddings = java.util.concurrent.ConcurrentHashMap<Int, Embedding>()
     private val depths = java.util.concurrent.ConcurrentHashMap<Int, CompletableDeferred<Pair<DepthMap, Long>?>>()
     private val records = java.util.concurrent.ConcurrentHashMap<Int, ShotRecord>()
-    private val pendingPick = java.util.concurrent.ConcurrentHashMap<Int, Pair<List<Float>?, List<Float>?>>()
+    private val pendingPick = java.util.concurrent.ConcurrentHashMap<Int, Prompt>()
     private val learned = java.util.Collections.synchronizedSet(HashSet<Int>())
     private var next = 0
     /** One model at a time: on a phone CPU two at once are each slower than both in turn. */
@@ -133,6 +162,11 @@ class PhotoFlow(private val model: AppModel) {
      * when it finishes: before, a slow first pick could land after the second and put the old selection back.
      */
     private val picks = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+    /** Each photo's earlier selections, newest last (Urungkan), at most [UNDO_STEPS]. */
+    private val history = java.util.concurrent.ConcurrentHashMap<Int, ArrayDeque<Prompt>>()
+    /** The newest box asked for while one live preview is still running: run next, older ones are dropped. */
+    private val previewNext = java.util.concurrent.ConcurrentHashMap<Int, Prompt>()
+    private val previewing = java.util.Collections.synchronizedSet(HashSet<Int>())
 
     fun start() {
         dir = PhotoFiles.newDir(model.store.photoSessionsDir)
@@ -143,6 +177,7 @@ class PhotoFlow(private val model: AppModel) {
 
     private fun clearShots() {
         shots.clear(); embeddings.clear(); depths.clear(); records.clear(); pendingPick.clear(); learned.clear(); picks.clear(); next = 0
+        history.clear(); previewNext.clear(); previewing.clear()
         current = null; capturing = false; seen = null
     }
 
@@ -226,7 +261,7 @@ class PhotoFlow(private val model: AppModel) {
             embeddings[index] = e
             rec(index) { it.copy(samMs = (System.nanoTime() - t0) / 1_000_000) }
             update(index) { it.copy(ready = true, stage = if (it.tap == null && it.box == null) null else it.stage) }
-            pendingPick.remove(index)?.let { (t, b) -> pick(index, t, b) }
+            pendingPick.remove(index)?.let { p -> pick(index, p, record = false) }
             val dm = depthNow()
             val t1 = System.nanoTime()
             val depth = dm?.let { m -> runCatching { inference.withLock { withContext(Dispatchers.Default) { m.run(small, ow, oh) } } }.getOrNull() }
@@ -237,33 +272,67 @@ class PhotoFlow(private val model: AppModel) {
     }
 
     /** The parcel picked on photo [index]: [tap] (x, y) or [box] (x0, y0, x1, y1) in picture pixels. */
-    fun pick(index: Int, tap: List<Float>?, box: List<Float>?) {
+    fun pick(index: Int, tap: List<Float>?, box: List<Float>?) = pick(index, Prompt(tap, box))
+
+    override fun pick(index: Int, p: Prompt) = pick(index, p, record = true)
+
+    override fun canUndo(index: Int) = history[index]?.isNotEmpty() == true
+
+    /** Back to the selection before the last change (Urungkan). */
+    override fun undo(index: Int) {
+        val prev = history[index]?.removeLastOrNull() ?: return
+        pick(index, prev, record = false)
+    }
+
+    private fun promptOf(s: PhotoShotUi) = Prompt(s.tap, s.box, s.extra)
+
+    /** The cut-out for a selection: a lone tap firmed up by its own box (tapRefined), a lone box, or all of it together. */
+    private fun cut(sam: id.ukurpaket.app.measure.Segmenter, e: Embedding, p: Prompt): Mask? = runCatching {
+        val m = when {
+            p.extra.isEmpty() && p.box == null -> sam.tapRefined(e, p.tap!![0], p.tap[1]).maxBy { it.score }
+            p.extra.isEmpty() && p.tap == null -> sam.box(e, p.box!![0], p.box[1], p.box[2], p.box[3])
+            else -> sam.prompt(e, listOfNotNull(p.tap?.let { id.ukurpaket.app.measure.PromptPoint(it[0], it[1], true) }) +
+                p.extra.map { id.ukurpaket.app.measure.PromptPoint(it.x, it.y, it.positive) }, p.box?.toFloatArray()).first()
+        }
+        m.largestPart()
+    }.getOrNull()
+
+    /**
+     * The selection [p] on photo [index]: cut out, then measured. [record]: the selection before is kept for Urungkan.
+     * The newest selection always wins: one still running when the courier changes it is dropped when it finishes.
+     */
+    fun pick(index: Int, p: Prompt, record: Boolean) {
         val shot = shots.firstOrNull { it.index == index } ?: return
         val e = embeddings[index]
         val gen = picks.merge(index, 1, Int::plus)!!
         fun newest() = picks[index] == gen && shots.any { it.index == index }
-        if (tap == null && box == null) {          // Hapus pilihan: the photo waits for a new tap or box
+        if (record) {
+            val before = promptOf(shot)
+            if (before != p) history.getOrPut(index) { ArrayDeque() }.apply { addLast(before); while (size > UNDO_STEPS) removeFirst() }
+        }
+        previewNext.remove(index)
+        if (p.empty) {                              // Hapus pilihan: the photo waits for a new tap or box
             pendingPick.remove(index)
-            update(index) { it.copy(tap = null, box = null, mask = null, tint = null, outline = null, result = null, error = null, stage = null) }
+            update(index) { it.copy(tap = null, box = null, extra = emptyList(), mask = null, tint = null, outline = null, result = null, error = null,
+                stage = null, edge = false, draft = false) }
             rec(index) { it.copy(result = null, error = null) }
             return
         }
-        update(index) { it.copy(tap = tap, box = box, mask = null, tint = null, outline = null, result = null, error = null, stage = "Memotong paket…") }
-        if (e == null) { pendingPick[index] = tap to box; return }
+        update(index) { it.copy(tap = p.tap, box = p.box, extra = p.extra, result = null, error = null, stage = "Memotong paket…", draft = false) }
+        if (e == null) { pendingPick[index] = p; return }
         model.launchSafe {
             val sam = model.samNow() ?: return@launchSafe
-            val m = withContext(Dispatchers.Default) {
-                runCatching {
-                    (if (box != null) sam.box(e, box[0], box[1], box[2], box[3]) else sam.tapRefined(e, tap!![0], tap[1]).maxBy { it.score }).largestPart()
-                }.getOrNull()
-            }
+            val m = withContext(Dispatchers.Default) { cut(sam, e, p) }
             if (!newest()) return@launchSafe
-            if (m == null || m.area < 30) { update(index) { it.copy(stage = null, error = "Paket tidak terpotong: ketuk tepat di paketnya, atau tarik kotak") }; return@launchSafe }
+            if (m == null || m.area < 30) {
+                update(index) { it.copy(stage = null, mask = null, tint = null, outline = null, error = "Paket tidak terpotong: ketuk tepat di paketnya, atau pakai Kotak") }
+                return@launchSafe
+            }
             val tint = withContext(Dispatchers.Default) { tint(m) }
             if (!newest()) return@launchSafe
             val outline = m.outline().flatMap { listOf(it.a / m.w, it.b / m.h) }
-            update(index) { it.copy(mask = m, tint = tint, outline = outline, stage = "Mengukur…") }
-            rec(index) { it.copy(pickMode = if (box != null) "box" else "tap", tap = tap, box = box, maskScore = m.score) }
+            update(index) { it.copy(mask = m, tint = tint, outline = outline, stage = "Mengukur…", edge = touchesEdge(m)) }
+            rec(index) { it.copy(pickMode = when { p.box != null -> "box"; p.extra.isNotEmpty() -> "points"; else -> "tap" }, tap = p.tap, box = p.box, maskScore = m.score) }
             dir?.let { d -> launch(Dispatchers.IO) { runCatching { PhotoFiles.saveMask(m, PhotoFiles.mask(d, index)) } } }
             val dep = depths[index]?.await()
             if (!newest()) return@launchSafe
@@ -286,6 +355,40 @@ class PhotoFlow(private val model: AppModel) {
     }
 
     /**
+     * The box being moved on photo [index]: the cut-out follows (the decoder only, a few tens of ms), not measured.
+     * One preview at a time per photo; while one runs only the newest box waits, older ones are dropped, so the
+     * cut-out keeps up with the finger instead of falling behind it.
+     */
+    override fun preview(index: Int, p: Prompt) {
+        val e = embeddings[index] ?: return
+        if (p.empty) return
+        previewNext[index] = p
+        if (!previewing.add(index)) return
+        val gen = picks[index] ?: 0
+        model.launchSafe {
+            try {
+                val sam = model.samNow() ?: return@launchSafe
+                while (true) {
+                    val q = previewNext.remove(index) ?: break
+                    val m = withContext(Dispatchers.Default) { cut(sam, e, q) } ?: continue
+                    val tint = withContext(Dispatchers.Default) { tint(m) }
+                    // a selection made meanwhile (the finger lifted) wins over a preview
+                    if ((picks[index] ?: 0) != gen) break
+                    update(index) { it.copy(box = q.box, tap = q.tap, extra = q.extra, mask = m, tint = tint, outline = m.outline().flatMap { o -> listOf(o.a / m.w, o.b / m.h) },
+                        draft = true, edge = touchesEdge(m), error = null) }
+                }
+            } finally { previewing.remove(index) }
+        }
+    }
+
+    /** For tests: a photo already read by MobileSAM (and the depth model), as onShot leaves it. */
+    internal fun seed(shot: PhotoShotUi, e: Embedding, depth: DepthMap?) {
+        shots.add(shot.copy(ready = true, stage = null)); embeddings[shot.index] = e
+        depths[shot.index] = CompletableDeferred(depth?.let { it to 0L })
+        next = maxOf(next, shot.index + 1)
+    }
+
+    /**
      * A photo whose scale a marker gave also teaches the phone (Settings → learnFromMarker): the depth model's factor,
      * the courier's standing height and the focus factor, so photos without a marker get better too. Once per photo,
      * and only when the depth model saw enough floor to have said something.
@@ -304,6 +407,7 @@ class PhotoFlow(private val model: AppModel) {
     fun remove(index: Int) {
         shots.removeAll { it.index == index }
         embeddings.remove(index); depths.remove(index); records.remove(index); pendingPick.remove(index); picks.remove(index)
+        history.remove(index); previewNext.remove(index)
         dir?.let { d -> listOf(PhotoFiles.photo(d, index), PhotoFiles.mask(d, index), PhotoFiles.depth(d, index), PhotoFiles.record(d, index), PhotoFiles.sweep(d, index)).forEach { it.delete() } }
         current = shots.lastOrNull()?.index
     }
@@ -347,6 +451,20 @@ class PhotoFlow(private val model: AppModel) {
     }
 
     companion object {
+        /** Selections kept for Urungkan, per photo. */
+        const val UNDO_STEPS = 20
+
+        /**
+         * The cut-out reaches the photo's edge (2 px band on more than a sliver of it): the parcel is probably cut by the
+         * picture, and its size would come out too small.
+         */
+        fun touchesEdge(m: Mask, band: Int = 2): Boolean {
+            var n = 0
+            for (x in 0 until m.w) for (y in 0 until band) { if (m.bits[y * m.w + x]) n++; if (m.bits[(m.h - 1 - y) * m.w + x]) n++ }
+            for (y in 0 until m.h) for (x in 0 until band) { if (m.bits[y * m.w + x]) n++; if (m.bits[y * m.w + m.w - 1 - x]) n++ }
+            return n > 2 * band * 8
+        }
+
         /** The cut-out as a translucent magenta layer over the photo. */
         fun tint(m: Mask): Bitmap {
             val px = IntArray(m.w * m.h) { if (m.bits[it]) 0x66ED0677 else 0 }

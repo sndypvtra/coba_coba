@@ -15,7 +15,7 @@ android {
         applicationId = "id.ukuraja.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5          // 1.0.0 build 5: field fixes (stability, resi format, picking, photos)
+        versionCode = 6          // 1.0.0 build 6: interactive marking, barcode strip
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
