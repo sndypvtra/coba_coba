@@ -292,8 +292,8 @@ def avatar(name: str, size: int = 32) -> str:
     return f'<span class="av" style="width:{size}px;height:{size}px;background:{col};font-size:{size * 0.38:.0f}px">{ini}</span>'
 
 
-SEV = {"high": ("red", "Tinggi", "error"), "medium": ("amber", "Sedang", "warning"),
-       "low": ("blue", "Rendah", "info"), "info": ("slate", "Info", "info")}
+SEV = {"high": ("red", "High", "error"), "medium": ("amber", "Medium", "warning"),
+       "low": ("blue", "Low", "info"), "info": ("slate", "Info", "info")}
 KIND_ICON = {k: v[1] for k, v in ops.KIND.items()}
 
 
@@ -306,8 +306,8 @@ def bd(text: str, tone: str = "slate", icon: str | None = None) -> str:
     return f'<span class="bd {tone}">{I(icon, True) if icon else ""}{text}</span>'
 
 
-STATUS = {"Baru": "#2563eb", "Ditangani": "#d97706", "Selesai": "#079455", "Alarm palsu": "#94a3b8",
-          "Online": "#079455", "Offline": "#dc2626", "Memperbarui": "#2563eb", "Aktif": "#079455"}
+STATUS = {"New": "#2563eb", "In Progress": "#d97706", "Resolved": "#079455", "False Alarm": "#94a3b8",
+          "Online": "#079455", "Offline": "#dc2626", "Updating": "#2563eb", "Aktif": "#079455"}
 
 
 def status(text: str, colour: str | None = None) -> str:
@@ -563,22 +563,22 @@ def spark(vals: list[float], w: int = 120, h: int = 34, colour: str = "var(--s1)
 
 # ------------------------------------------------------------------ shells
 NAV_APP = [
-    ("Pantau", [("dashboard", "Beranda", "beranda"), ("videocam", "Live Monitoring", "live"),
-                ("map", "Peta Lantai", "peta"), ("space_dashboard", "Dashboard Realtime", "dash")]),
-    ("Kejadian", [("notification_important", "Pusat Insiden", "insiden"), ("search", "Pencarian", "cari"),
-                  ("description", "Laporan & Kepatuhan", "laporan")]),
-    ("Konfigurasi", [("polyline", "Zona & Aturan", "zona"), ("photo_camera", "Kamera & Kalibrasi", "kamera"),
-                     ("campaign", "Notifikasi & Eskalasi", "notif")]),
-    ("Administrasi", [("group", "Pengguna & Peran", "pengguna"), ("hub", "Integrasi & API", "api"),
+    ("Monitoring", [("dashboard", "Dashboard", "beranda"), ("videocam", "Live View", "live"),
+                    ("map", "Live Map", "peta"), ("space_dashboard", "Control Room", "dash")]),
+    ("Insiden", [("notification_important", "Insiden", "insiden"), ("search", "Smart Search", "cari"),
+                 ("description", "Laporan K3", "laporan")]),
+    ("Pengaturan", [("polyline", "Zona & Rule", "zona"), ("photo_camera", "Kamera", "kamera"),
+                    ("campaign", "Notifikasi & Eskalasi", "notif")]),
+    ("Admin", [("group", "User & Role", "pengguna"), ("hub", "Integrasi & API", "api"),
                       ("receipt_long", "Langganan & Tagihan", "tagihan")]),
 ]
 NAV_SA = [
-    ("Platform", [("insights", "Ringkasan", "ringkasan"), ("domain", "Tenant & Langganan", "tenant"),
-                  ("toggle_on", "Paket & Fitur", "fitur"), ("payments", "Penagihan", "tagihan")]),
-    ("Operasi", [("memory", "Edge & Model AI", "edge"), ("monitor_heart", "Kesehatan Platform", "sehat"),
-                 ("crisis_alert", "Insiden Platform", "insplat")]),
-    ("Dukungan", [("support_agent", "Tiket Dukungan", "tiket"), ("key", "Akses Darurat", "akses"),
-                  ("history", "Log Audit Platform", "audit")]),
+    ("Platform", [("insights", "Overview", "ringkasan"), ("domain", "Customer & Subscription", "tenant"),
+                  ("toggle_on", "Plans & Features", "fitur"), ("payments", "Billing", "tagihan")]),
+    ("Operasi", [("memory", "AI Box & Model", "edge"), ("monitor_heart", "Platform Health", "sehat"),
+                 ("crisis_alert", "System Incidents", "insplat")]),
+    ("Support", [("support_agent", "Support Tickets", "tiket"), ("key", "Emergency Access", "akses"),
+                 ("history", "Platform Audit Log", "audit")]),
 ]
 
 
@@ -603,15 +603,15 @@ def sidebar(nav, active: str, user: tuple, sub: str, sa: bool = False) -> str:
             f'{I("unfold_more", size=18, color="#5f6f86")}</div></aside>')
 
 
-def topbar(search: str = "Cari kejadian, kamera, zona…  mis. “tanpa helm di area kerja timur kemarin”",
+def topbar(search: str = "Cari insiden, kamera, zona…  mis. “tanpa helm di area kerja timur kemarin”",
            site: tuple = ("Gudang Simulasi A", "PT Contoh Logistik"), sa: bool = False, clock: str = "10:43") -> str:
     left = (f'<span class="chip sa">{I("shield_person", True, 16)}SUPER ADMIN</span>' if sa else "")
-    status = ('<span class="chip ok"><span class="dot"></span>61 edge online · 2 perlu dicek</span>' if sa else
-              '<span class="chip ok"><span class="dot"></span>15 kamera aktif</span>'
-              f'<span class="chip">{I("schedule", size=16)}Shift Pagi · 07–15 · {clock}</span>')
+    status = ('<span class="chip ok"><span class="dot"></span>61 AI Box online · 2 perlu dicek</span>' if sa else
+              '<span class="chip ok"><span class="dot"></span>19 Online · 15 Terkalibrasi</span>'
+              f'<span class="chip">{I("schedule", size=16)}Shift Pagi 07:00–15:00 · {clock}</span>')
     who = "Tim Platform" if sa else "Rina Hartono"
     return (f'<header class="top">{left}<div class="sel">{I("domain" if sa else "warehouse", size=20, color="var(--text-2)")}'
-            f'<div><b>{site[0]}</b><small>{site[1]}</small></div>{I("expand_more", size=18, color="var(--text-3)")}</div>'
+            f'<div><b>{site[0]}</b><small>{"" if sa else "Site · "}{site[1]}</small></div>{I("expand_more", size=18, color="var(--text-3)")}</div>'
             f'<div class="search">{I("search", size=19)}<span class="ell">{search}</span><span class="kbd">Ctrl K</span></div>'
             f'<div class="right">{status}<span class="iconbtn">{I("notifications")}<span class="nd"></span></span>'
             f'<span class="iconbtn">{I("help")}</span>{avatar(who, 34)}</div></header>')
@@ -629,14 +629,14 @@ def app(active: str, body: str, *, wm: str = WM_POC, clock: str = "10:43", searc
 
 
 def superadmin(active: str, body: str, *, wm: str = WM) -> str:
-    return doc(f'<div class="app">{sidebar(NAV_SA, active, ("Tim Platform", "Super Admin", "violet"), "Konsol Platform", sa=True)}'
-               f'<div class="main">{topbar("Cari tenant, lokasi, perangkat, invoice…", ("Semua tenant", "24 tenant · 61 lokasi"), sa=True)}'
+    return doc(f'<div class="app">{sidebar(NAV_SA, active, ("Tim Platform", "Super Admin", "violet"), "Vendor Console", sa=True)}'
+               f'<div class="main">{topbar("Cari customer, site, AI Box, invoice…", ("Semua customer", "24 customer · 61 site"), sa=True)}'
                f'<main class="content">{body}</main></div></div><div class="wm">{wm}</div>')
 
 
-DASH_TABS = [("space_dashboard", "Command Center"), ("center_focus_strong", "Fokus Kamera"),
-             ("engineering", "Kepatuhan APD"), ("health_and_safety", "Analitik Keselamatan"),
-             ("monitoring", "Analitik Operasional"), ("apartment", "Multi-lokasi")]
+DASH_TABS = [("space_dashboard", "Overview"), ("center_focus_strong", "Camera Focus"),
+             ("engineering", "Kepatuhan APD"), ("health_and_safety", "Safety Analytics"),
+             ("monitoring", "Operations Analytics"), ("apartment", "Multi-Site")]
 
 
 def dash(active: int, crumbs: tuple, body: str, *, wm: str = WM_POC) -> str:
@@ -644,10 +644,10 @@ def dash(active: int, crumbs: tuple, body: str, *, wm: str = WM_POC) -> str:
                    for k, (icon, name) in enumerate(DASH_TABS))
     top = (f'<header class="dtop"><span class="dlogo">{I("warehouse", True, 20, "#fff")}</span><b class="dname">Warehouse Live Ops</b>'
            f'<span class="dcr">/ {crumbs[0]}</span><span class="dcr on">/ {crumbs[1]}</span>'
-           f'<div class="right"><span class="dchip live"><span class="dot"></span>LANGSUNG</span>'
-           f'<span class="dchip">{I("schedule", size=16)}Shift Pagi · 07–15</span>'
+           f'<div class="right"><span class="dchip live"><span class="dot"></span>LIVE</span>'
+           f'<span class="dchip">{I("schedule", size=16)}Shift Pagi 07:00–15:00</span>'
            f'<span class="dchip clock tn">10:42:07</span></div></header>')
-    nav = (f'<nav class="dtabs">{tabs}<span class="rot">{I("autorenew", size=17)}Rotasi otomatis tiap 30 dtk {tg(True)}</span></nav>')
+    nav = (f'<nav class="dtabs">{tabs}<span class="rot">{I("autorenew", size=17)}Auto-Rotate (30 dtk) {tg(True)}</span></nav>')
     return doc(f'{top}{nav}<main class="dbody">{body}</main><div class="wm">{wm}</div>', cls="dk")
 
 
@@ -665,6 +665,7 @@ CAMNAME.update({"Camera_0002": "Rak barat", "Camera_0004": "Dok muat selatan", "
                 "Camera_0013": "Area barat laut", "Camera_0014": "Area tengah timur",
                 "Camera_0016": "Lorong rak selatan", "Camera_0017": "Area barat laut, rak",
                 "Camera_0019": "Area tengah selatan"})
+LINE_LABEL = {"A": "Line A · Timur", "B": "Line B · Area Kerja", "C": "Line C · Penyeberangan Forklift"}
 CAM_RGB = {"Camera_0001": "#ef4444", "Camera_0003": "#3b82f6", "Camera_0005": "#fb923c", "Camera_0011": "#22c55e",
            "Camera_0007": "#a78bfa", "Camera_0015": "#22d3ee", "Camera_0010": "#facc15", "Camera_0008": "#f472b6",
            "Camera_0000": "#94a3b8"}
@@ -685,49 +686,49 @@ def snap(e: dict) -> str:
 # the incidents of the morning at Gudang Simulasi A, with the PoC's own snapshots
 INCIDENTS = [
     # id, event, severity, title, detail, place, cams, time, ago, status, owner, sla
-    ("0142", ev1(0), "high", "Nyaris tertabrak forklift", "P14 & forklift F12", "Lintasan forklift", ["CAM 0001"],
-     "10:41:58", "1 mnt lalu", "Ditangani", "Budi Santoso", ("sisa 13 mnt", 0.13, "#dc2626")),
-    ("0141", ev2(14), "medium", "Melawan arah di lorong satu arah", "P72", "Lorong satu arah", ["CAM 0003"],
-     "10:38:20", "5 mnt lalu", "Baru", None, ("sisa 25 mnt", 0.17, "#d97706")),
-    ("0140", ev2(12), "medium", "Tanpa helm & rompi", "P67", "Area kerja timur", ["CAM 0003"],
-     "10:37:41", "5 mnt lalu", "Ditangani", "Agus Prasetyo", ("ditanggapi 2 mnt", 1, "#079455")),
-    ("0139", ev1(1), "medium", "Pejalan kaki di jalur forklift", "P18", "Jalur forklift tengah", ["CAM 0005"],
-     "10:31:05", "12 mnt lalu", "Ditangani", "Siti Rahma", ("ditanggapi 4 mnt", 1, "#079455")),
-    ("0138", ev2(13), "medium", "Tanpa rompi", "P66", "Area kerja timur", ["CAM 0003"],
-     "10:24:12", "19 mnt lalu", "Baru", "Agus Prasetyo", ("sisa 11 mnt", 0.63, "#d97706")),
-    ("0137", ev2(7), "medium", "Tanpa helm", "P20", "Area kerja timur", ["CAM 0003"],
-     "10:15:37", "27 mnt lalu", "Ditangani", "Agus Prasetyo", ("ditanggapi 6 mnt", 1, "#079455")),
-    ("0136", ev1(4), "medium", "Pejalan kaki di jalur forklift", "P91", "Jalur forklift tengah", ["CAM 0005"],
-     "10:02:51", "40 mnt lalu", "Ditangani", "Siti Rahma", ("ditanggapi 3 mnt", 1, "#079455")),
-    ("0135", ev1(3), "info", "Diam lama di satu titik", "P22 · 24 dtk", "Sudut barat daya", ["CAM 0000"],
-     "09:48:10", "55 mnt lalu", "Selesai", "Dimas Saputra", ("selesai", 1, "#079455")),
-    ("0134", ev2(2), "medium", "Tanpa helm", "P2", "Area kerja timur", ["CAM 0003"],
-     "09:47:30", "56 mnt lalu", "Alarm palsu", "Agus Prasetyo", ("ditinjau", 1, "#94a3b8")),
+    ("0142", ev1(0), "high", "Near Miss", "P14 & forklift F12", "Jalur forklift", ["CAM 0001"],
+     "10:41:58", "1 mnt lalu", "In Progress", "Budi Santoso", ("13 mnt lagi", 0.13, "#dc2626")),
+    ("0141", ev2(14), "medium", "Wrong Way", "P72", "Lorong satu arah", ["CAM 0003"],
+     "10:38:20", "5 mnt lalu", "New", None, ("25 mnt lagi", 0.17, "#d97706")),
+    ("0140", ev2(12), "medium", "Tanpa APD · Helm & Rompi", "P67", "Area kerja timur", ["CAM 0003"],
+     "10:37:41", "5 mnt lalu", "In Progress", "Agus Prasetyo", ("direspons 2 mnt", 1, "#079455")),
+    ("0139", ev1(1), "medium", "Intrusion · Jalur Forklift", "P18", "Jalur forklift tengah", ["CAM 0005"],
+     "10:31:05", "12 mnt lalu", "In Progress", "Siti Rahma", ("direspons 4 mnt", 1, "#079455")),
+    ("0138", ev2(13), "medium", "Tanpa APD · Rompi", "P66", "Area kerja timur", ["CAM 0003"],
+     "10:24:12", "19 mnt lalu", "New", "Agus Prasetyo", ("11 mnt lagi", 0.63, "#d97706")),
+    ("0137", ev2(7), "medium", "Tanpa APD · Helm", "P20", "Area kerja timur", ["CAM 0003"],
+     "10:15:37", "27 mnt lalu", "In Progress", "Agus Prasetyo", ("direspons 6 mnt", 1, "#079455")),
+    ("0136", ev1(4), "medium", "Intrusion · Jalur Forklift", "P91", "Jalur forklift tengah", ["CAM 0005"],
+     "10:02:51", "40 mnt lalu", "In Progress", "Siti Rahma", ("direspons 3 mnt", 1, "#079455")),
+    ("0135", ev1(3), "info", "Loitering", "P22 · 24 dtk", "Sudut barat daya", ["CAM 0000"],
+     "09:48:10", "55 mnt lalu", "Resolved", "Dimas Saputra", ("Resolved", 1, "#079455")),
+    ("0134", ev2(2), "medium", "Tanpa APD · Helm", "P2", "Area kerja timur", ["CAM 0003"],
+     "09:47:30", "56 mnt lalu", "False Alarm", "Agus Prasetyo", ("In Review", 1, "#94a3b8")),
 ]
 
 
 # ------------------------------------------------------------------ the product, module by module
 WEB_APP = [
-    ("dashboard", "Beranda", False, ["Ringkasan KPI per shift", "Insiden yang perlu tindakan", "Cuplikan kamera langsung", "Tren & titik rawan"]),
-    ("videocam", "Live Monitoring", True, ["Video wall 1 / 4 / 9 / 1+5", "Overlay AI: kotak, ID, zona", "Sorotan kamera otomatis", "Peringatan langsung"]),
-    ("map", "Peta Lantai Digital", True, ["Posisi orang & forklift (meter)", "Heatmap kepadatan", "Zona & garis hitung", "Putar ulang 3D"]),
-    ("notification_important", "Pusat Insiden", False, ["Triase & penugasan", "Status & SLA", "Tandai alarm palsu", "Aksi massal"]),
-    ("fact_check", "Detail Insiden & Bukti", False, ["Klip sebelum–sesudah", "Posisi di peta", "Tindakan korektif (CAPA)", "Ekspor bukti PDF"]),
-    ("search", "Pencarian Kejadian", True, ["Tanya bahasa sehari-hari", "Filter otomatis", "Lompat ke rekaman", "Simpan jadi aturan"]),
-    ("description", "Laporan & Kepatuhan K3", False, ["Laporan shift / minggu / bulan", "Kepatuhan APD", "Format SMK3 & ISO 45001", "Kirim terjadwal"]),
-    ("polyline", "Zona & Aturan", False, ["Gambar zona & garis", "Aturan siap pakai", "Jadwal per shift", "Uji aturan di rekaman"]),
-    ("photo_camera", "Kamera & Kalibrasi", True, ["Tambah RTSP / ONVIF", "Verifikasi posisi otomatis", "Kesehatan kamera", "Kalibrasi 4 titik"]),
-    ("campaign", "Notifikasi & Eskalasi", False, ["WhatsApp, email, push", "Matriks eskalasi", "Webhook / sirene", "Ringkasan shift"]),
-    ("group", "Pengguna & Peran", False, ["Undang & atur peran", "Akses per lokasi", "SSO & 2FA", "Log audit"]),
+    ("dashboard", "Dashboard", False, ["KPI per shift", "Action Needed", "Live View kamera tersibuk", "Tren & risk hotspot"]),
+    ("videocam", "Live View", True, ["Video wall 1 / 4 / 9 / 1+5", "AI Overlay: kotak, ID, zona", "Auto Pop-up", "Live Alerts"]),
+    ("map", "Live Map", True, ["Posisi orang & forklift (meter)", "Heatmap occupancy", "Zona & Line Crossing", "3D Replay"]),
+    ("notification_important", "Insiden", False, ["Triase & assign PIC", "Status & SLA", "Tandai False Alarm", "Proses beberapa sekaligus"]),
+    ("fact_check", "Detail Insiden & Bukti", False, ["Klip sebelum–sesudah", "Posisi di Live Map", "Corrective Action (CAPA)", "Ekspor Laporan Insiden (PDF)"]),
+    ("search", "Smart Search", True, ["Cari pakai bahasa sehari-hari", "Filter otomatis", "Lompat ke rekaman", "Buat Alert Rule"]),
+    ("description", "Laporan K3", False, ["Laporan shift / minggu / bulan", "Kepatuhan APD", "Format SMK3 & ISO 45001", "Kirim terjadwal"]),
+    ("polyline", "Zona & Rule", False, ["Gambar zona & Line Crossing", "Rule template", "Jadwal per shift", "Simulasi Rule"]),
+    ("photo_camera", "Kamera", True, ["Tambah RTSP / ONVIF", "Akurasi posisi dicek otomatis", "Kesehatan kamera", "Kalibrasi"]),
+    ("campaign", "Notifikasi & Eskalasi", False, ["WhatsApp, email, push", "Matriks eskalasi", "Sirene & lampu lokal", "Laporan rutin"]),
+    ("group", "User & Role", False, ["Undang user & atur role", "Akses per site", "SSO & 2FA", "Audit Log"]),
     ("hub", "Integrasi & Langganan", False, ["API & webhook", "Integrasi WMS / HRIS", "Langganan & tagihan", "Ekspor data"]),
 ]
 DASHBOARD = [
-    ("space_dashboard", "Command Center", True, ["KPI langsung", "Video wall + sorotan", "Peta lantai langsung", "Feed & lini masa"]),
-    ("center_focus_strong", "Fokus Kamera / Zona", True, ["Satu kamera besar", "APD per orang", "Zona & garis hitung", "Posisi di denah"]),
+    ("space_dashboard", "Overview", True, ["KPI live", "Video wall + Auto Pop-up", "Live Map", "Feed & timeline"]),
+    ("center_focus_strong", "Camera Focus", True, ["Satu kamera besar", "APD per orang", "Zona & Line Crossing", "Posisi di Live Map"]),
     ("engineering", "Kepatuhan APD", True, ["Helm & rompi per orang", "Satu orang lintas kamera", "Status sistem", "Feed pelanggaran"]),
-    ("health_and_safety", "Analitik Keselamatan", False, ["Near miss per jam", "Titik rawan", "Pelanggaran per jenis", "Waktu tanggap"]),
-    ("monitoring", "Analitik Operasional", False, ["Utilisasi forklift", "Arus garis hitung", "Kepadatan zona", "Orang di lantai"]),
-    ("apartment", "Multi-lokasi (HQ)", False, ["Skor per lokasi", "Peringkat & tren", "Insiden lintas lokasi", "Rotasi layar otomatis"]),
+    ("health_and_safety", "Safety Analytics", False, ["Near Miss per jam", "Risk hotspot", "Pelanggaran per jenis", "Response Time"]),
+    ("monitoring", "Operations Analytics", False, ["Utilisasi forklift", "Traffic Line Crossing", "Occupancy zona", "Headcount"]),
+    ("apartment", "Multi-Site (HQ)", False, ["Safety Score per site", "Ranking & tren", "Insiden lintas site", "Auto-Rotate"]),
 ]
 SUPER = [
     ("domain", "Tenant & Langganan", ["Klien, paket & kuota", "Status pilot", "Perpanjangan", "Kesehatan akun"]),
@@ -736,13 +737,13 @@ SUPER = [
     ("monitor_heart", "Kesehatan & Penagihan", ["Uptime & latensi", "Invoice & MRR", "Tunggakan", "Kuota penyimpanan"]),
     ("support_agent", "Dukungan & Audit", ["Tiket dukungan", "Masuk sebagai tenant (izin)", "Log audit platform", "Pengumuman"]),
 ]
-MOBILE = ["Push alert dengan foto", "Tangani insiden di lantai", "Live kamera", "Ringkasan & serah terima shift"]
+MOBILE = ["Push alert dengan foto", "Tangani insiden di lantai", "Live kamera", "Shift Summary & serah terima"]
 ROLES = [
     ("shield_person", "Super Admin", "violet", "Tim kita (vendor)", "Semua tenant · platform"),
-    ("admin_panel_settings", "Admin", "blue", "Pemilik / manajer gudang, IT", "Semua lokasi milik tenant"),
-    ("health_and_safety", "Supervisor K3", "green", "HSE / kepala shift", "Lokasi yang ditugaskan"),
-    ("videocam", "Operator CCTV", "amber", "Ruang kontrol", "Lokasi yang ditugaskan"),
-    ("visibility", "Viewer / Manajemen", "slate", "Direksi, auditor", "Hanya lihat"),
+    ("admin_panel_settings", "Admin", "blue", "Pemilik / manajer gudang, IT", "Semua site perusahaan"),
+    ("health_and_safety", "Supervisor K3", "green", "HSE / kepala shift", "Site yang ditugaskan"),
+    ("videocam", "Operator CCTV", "amber", "Control Room", "Site yang ditugaskan"),
+    ("visibility", "Viewer (Manajemen)", "slate", "Direksi, auditor", "Read-only"),
 ]
 
 
@@ -856,62 +857,62 @@ def p01_peran() -> str:
 
 def p02_beranda() -> str:
     kpis = (
-        kpi("notification_important", "red", "Insiden terbuka", "7",
-            f'{bd("1 tinggi", "red")}{bd("6 sedang", "amber")}<span>3 belum ditanggapi</span>') +
-        kpi("warning", "red", "Nyaris tertabrak forklift", '3<small>hari ini</small>',
-            f'{up("40%", True, "down")} dari rata-rata 7 hari (5)') +
+        kpi("notification_important", "red", "Open Incidents", "7",
+            f'{bd("1 High", "red")}{bd("6 Medium", "amber")}<span>3 belum direspons</span>') +
+        kpi("warning", "red", "Near Miss Hari Ini", '3',
+            f'{up("40%", True, "down")} vs rata-rata 7 hari (5)') +
         kpi("engineering", "amber", "Kepatuhan APD", "86%",
-            f'{up("4 poin")} dari minggu lalu · target 95%',
+            f'{up("4 poin")} vs minggu lalu · target 95%',
             '<div class="prog" style="margin-top:2px"><i style="width:86%;background:var(--s1)"></i></div>') +
-        kpi("forklift", "blue", "Utilisasi forklift", "62%", "waktu bergerak dari waktu terlihat · 5 unit") +
-        kpi("videocam", "green", "Kamera siap pakai", '15<small>/ 19</small>',
-            f'<span>4 gagal uji posisi</span><span class="lnk">Perbaiki {I("chevron_right", size=16)}</span>')
+        kpi("forklift", "blue", "Utilisasi Forklift", "62%", "% jam shift · 5 unit") +
+        kpi("videocam", "green", "Kamera Terkalibrasi", '15<small>/ 19</small>',
+            f'<span>4 perlu kalibrasi</span><span class="lnk">Perbaiki {I("chevron_right", size=16)}</span>')
     )
     big = tile("../img/cam_0003.jpg", "CAM 0003 · Area kerja timur", CAM_RGB["Camera_0003"],
                f'{I("groups", True)}5 orang', "width:640px;height:360px")
     small = "".join(tile(f"../img/cam_{c[-4:]}.jpg", f"{ops.cam_label(c)} · {CAMNAME[c]}", CAM_RGB[c],
                          f'{I("groups", True)}{n} orang', "width:320px;height:174px")
                     for c, n in (("Camera_0005", 6), ("Camera_0001", 6)))
-    live = card("Live sekarang", f'<div class="row" style="gap:12px;align-items:stretch">{big}<div class="col" style="gap:12px">{small}</div></div>',
-                icon="videocam", sub="3 dari 15 kamera · dipilih otomatis: yang paling ramai",
-                right=f'<span class="lnk">Buka Live Monitoring {I("arrow_forward", size=16)}</span>')
+    live = card("Live View", f'<div class="row" style="gap:12px;align-items:stretch">{big}<div class="col" style="gap:12px">{small}</div></div>',
+                icon="videocam", sub="3 kamera tersibuk",
+                right=f'<span class="lnk">Buka Live View {I("arrow_forward", size=16)}</span>')
     items = []
     for inc in INCIDENTS[:4]:
         iid, e, s, title, detail, place, cams, t, ago, st, owner, sla = inc
         who = (f'{avatar(owner, 24)}<span class="sec" style="font-size:12.5px">{owner.split()[0]}</span>' if owner else
-               '<span class="bd slate">Belum ditugaskan</span>')
+               '<span class="bd slate">Unassigned</span>')
         items.append(
             f'<div class="ev">{img(snap(e), 96, 54)}<div class="grow"><div class="t1">{I(KIND_ICON.get(e["kind"], "warning"), True, 17, "var(--text-2)")}'
             f'<span class="ell">{title}</span></div><div class="t2 ell">INS-{iid} · {detail} · {place} · {t}</div>'
             f'<div class="row" style="gap:8px;margin-top:5px">{sev(s)}{status(st)}{who}</div></div>'
-            f'<div style="width:118px;text-align:right"><div class="tn" style="font-size:12px;font-weight:600;white-space:nowrap;color:{sla[2]}">{sla[0]}</div>'
+            f'<div style="width:118px;text-align:right"><div class="tn" style="font-size:12px;font-weight:600;white-space:nowrap;color:{sla[2]}">{("SLA: " if sla[0].endswith("lagi") else "") + sla[0]}</div>'
             f'<div class="prog" style="margin-top:6px"><i style="width:{sla[1] * 100:.0f}%;background:{sla[2]}"></i></div></div></div>')
-    todo = card("Perlu tindakan", "".join(items), icon="pending_actions", sub="diurutkan menurut tingkat & SLA",
-                right=f'<span class="lnk">Pusat Insiden {I("arrow_forward", size=16)}</span>', cb_style="padding-top:4px;padding-bottom:4px")
+    todo = card("Action Needed", "".join(items), icon="pending_actions", sub="urut severity & SLA",
+                right=f'<span class="lnk">Lihat Semua Insiden {I("arrow_forward", size=16)}</span>', cb_style="padding-top:4px;padding-bottom:4px")
     days = ["Sel", "Rab", "Kam", "Jum", "Sab", "Min", "Sen"]
-    trend = card("Insiden 7 hari", vbars([("Tinggi", [1, 0, 2, 1, 0, 0, 1], "var(--crit)"),
-                                          ("Sedang", [9, 12, 8, 11, 6, 3, 8], "var(--warn)"),
-                                          ("Rendah & info", [4, 6, 3, 5, 2, 1, 3], "var(--neutral)")],
+    trend = card("Insiden 7 Hari", vbars([("High", [1, 0, 2, 1, 0, 0, 1], "var(--crit)"),
+                                          ("Medium", [9, 12, 8, 11, 6, 3, 8], "var(--warn)"),
+                                          ("Low", [4, 6, 3, 5, 2, 1, 3], "var(--neutral)")],
                                          days, 470, 196, stacked=True, ticks=4),
-                 icon="bar_chart", right=legend([("Tinggi", "var(--crit)"), ("Sedang", "var(--warn)"), ("Rendah & info", "var(--neutral)")]))
-    heat = card("Titik rawan minggu ini",
+                 icon="bar_chart", right=legend([("High", "var(--crit)"), ("Medium", "var(--warn)"), ("Low", "var(--neutral)")]))
+    heat = card("Risk Hotspot Minggu Ini",
                 f'<div class="row" style="gap:14px;align-items:stretch">'
                 f'<div style="width:260px;height:200px;border-radius:10px;overflow:hidden;border:1px solid var(--border)">'
                 f'<img src="../img/plan_heat_light.png" style="width:578px;margin:-220px 0 0 -260px;display:block"></div>'
                 f'<div class="grow col" style="gap:10px;font-size:13px">'
                 + "".join(f'<div class="row" style="gap:10px"><b class="tn" style="width:18px;color:var(--text-3)">{k}</b><div class="grow"><b>{a}</b>'
                           f'<div class="mut" style="font-size:12px">{b}</div></div></div>'
-                          for k, (a, b) in enumerate([("Persimpangan jalur forklift", "3 near miss · 18 masuk jalur"),
-                                                      ("Area kerja timur", "padat 09:00–10:00"),
-                                                      ("Lorong satu arah", "11 melawan arah")], 1))
+                          for k, (a, b) in enumerate([("Persimpangan jalur forklift", "3 Near Miss · 18 Intrusion"),
+                                                      ("Area kerja timur", "peak 09:00–10:00"),
+                                                      ("Lorong satu arah", "11 Wrong Way")], 1))
                 + '</div></div>', icon="local_fire_department")
-    apd = card("Kepatuhan APD per area", hbars([("Area kerja timur", 78), ("Jalur forklift tengah", 84), ("Area utara", 91),
+    apd = card("Kepatuhan APD per Zona", hbars([("Area kerja timur", 78), ("Jalur forklift tengah", 84), ("Area utara", 91),
                                                 ("Area selatan", 93), ("Staging A", 95)], vmax=100,
                                                fmt=lambda v: f"{v}%", label_w=150),
                icon="engineering", sub="helm & rompi, shift ini", cb_style="padding-top:10px")
     body = (f'<div class="ph"><div><h1>Selamat pagi, Rina</h1><p>Senin, 5 Oktober 2026 · Shift Pagi 07:00–15:00 · Gudang Simulasi A</p></div>'
-            f'<div class="acts"><span class="btn">{I("download")}Unduh ringkasan shift</span>'
-            f'<span class="btn pri">{I("open_in_new")}Buka Dashboard Realtime</span></div></div>'
+            f'<div class="acts"><span class="btn">{I("download")}Unduh Laporan Shift</span>'
+            f'<span class="btn pri">{I("open_in_new")}Buka Control Room</span></div></div>'
             f'<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px">{kpis}</div>'
             f'<div style="display:grid;grid-template-columns:1012px 1fr;gap:16px">{live}{todo}</div>'
             f'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;flex:1;min-height:0">{trend}{heat}{apd}</div>')
@@ -922,12 +923,12 @@ def p03_live() -> str:
     big = ('<div class="tile" style="grid-column:1/3;grid-row:1/3;box-shadow:0 0 0 3px #ef4444">'
            '<img src="../img/evidence_0001.jpg">'
            f'<span class="tl"><span class="dot" style="color:#ef4444"></span>CAM 0001 · Area konveyor barat</span>'
-           f'<span class="tr">{I("groups", True)}6 orang · 5 di peta</span>'
+           f'<span class="tr">{I("groups", True)}6 orang · 5 di Live Map</span>'
            f'<div style="position:absolute;left:0;right:0;bottom:0;padding:10px 12px;display:flex;align-items:center;gap:10px;'
            f'background:linear-gradient(transparent,rgba(10,14,19,.92) 40%)">'
-           f'<span class="bd" style="background:#ef4444;color:#fff;height:26px;font-size:12.5px">{I("warning", True)}SOROTAN OTOMATIS</span>'
-           f'<b style="color:#fff;font-size:14px;white-space:nowrap">Nyaris tertabrak forklift · P14 & forklift F12</b>'
-           f'<span style="margin-left:auto;color:#cbd5e1;font-size:12px;white-space:nowrap">menggantikan CAM 0008 · kembali otomatis</span></div></div>')
+           f'<span class="bd" style="background:#ef4444;color:#fff;height:26px;font-size:12.5px">{I("warning", True)}AUTO POP-UP</span>'
+           f'<b style="color:#fff;font-size:14px;white-space:nowrap">Near Miss · P14 & F12</b>'
+           f'<span style="margin-left:auto;color:#cbd5e1;font-size:12px;white-space:nowrap">kembali normal otomatis</span></div></div>')
     smalls = "".join(tile(f"../img/cam_{c[-4:]}.jpg", f"{ops.cam_label(c)} · {CAMNAME[c]}", CAM_RGB[c], f'{I("groups", True)}{n}')
                      for c, n in (("Camera_0003", 5), ("Camera_0005", 6), ("Camera_0011", 2), ("Camera_0007", 1), ("Camera_0015", 4)))
     wall = (f'<section class="card" style="background:#0b1220;border-color:#0b1220;padding:12px">'
@@ -942,28 +943,28 @@ def p03_live() -> str:
     timeline = (f'<section class="card" style="padding:16px 20px;flex-direction:row;align-items:center;gap:18px">'
                 f'<div class="row" style="gap:6px">{I("skip_previous", True, 22, "var(--text-2)")}{I("pause_circle", True, 34, "var(--brand)")}'
                 f'{I("skip_next", True, 22, "var(--text-2)")}</div>'
-                f'<span class="bd red" style="height:26px">{I("radio_button_checked", True)}LANGSUNG</span>'
+                f'<span class="bd red" style="height:26px">{I("radio_button_checked", True)}LIVE</span>'
                 f'<div class="grow" style="position:relative;padding:0 6px"><div style="height:6px;border-radius:3px;background:linear-gradient(90deg,#bfdbfe,#2563eb)"></div>'
                 f'{ticks}<div style="position:relative;height:16px;margin-top:10px;font-size:11.5px;color:var(--text-3)" class="tn">{labels}</div></div>'
-                f'{legend([("Tinggi", "#dc2626"), ("Sedang", "#f59e0b"), ("Info", "#94a3b8")])}</section>')
+                f'{legend([("High", "#dc2626"), ("Medium", "#f59e0b"), ("Info", "#94a3b8")])}</section>')
     feed = []
     for inc in INCIDENTS[:4]:
         iid, e, s, title, detail, place, cams, t, *_ = inc
         acts = (f'<div class="row" style="gap:6px;margin-top:8px"><span class="btn sm pri">{I("check")}Konfirmasi</span>'
-                f'<span class="btn sm">{I("block")}Alarm palsu</span></div>') if s == "high" else ""
+                f'<span class="btn sm">{I("block")}False Alarm</span></div>') if s == "high" else ""
         feed.append(f'<div class="ev" style="align-items:flex-start">{img(snap(e), 92, 52)}<div class="grow">'
                     f'<div class="t1" style="font-size:13px"><span class="ell">{title}</span></div>'
                     f'<div class="t2 ell">{detail} · {t}</div><div class="row" style="gap:6px;margin-top:5px">{sev(s)}{"".join(cam(c) for c in cams)}</div>{acts}</div></div>')
-    mini = card("Peta lantai", f'<div style="border-radius:10px;overflow:hidden;background:#0a0e13;height:330px">'
+    mini = card("Live Map", f'<div style="border-radius:10px;overflow:hidden;background:#0a0e13;height:330px">'
                                f'<img src="../img/plan_live.png" style="width:627px;margin:-174px 0 0 -125px;display:block"></div>',
-                icon="map", right='<span class="mut">posisi langsung · meter</span>', cb_style="padding-top:12px")
-    alerts = card("Peringatan langsung", "".join(feed), icon="notifications_active", right='<span class="bd red">1 baru</span>',
+                icon="map", cb_style="padding-top:12px")
+    alerts = card("Live Alerts", "".join(feed), icon="notifications_active", right='<span class="bd red">1 New</span>',
                   cb_style="padding-top:2px;padding-bottom:6px", style="flex:1")
-    body = (f'<div class="ph"><div><h1>Live Monitoring</h1><p>15 kamera aktif · AI menandai orang, forklift, APD dan zona di setiap gambar</p></div>'
+    body = (f'<div class="ph"><div><h1>Live View</h1><p>15 kamera online · deteksi AI aktif</p></div>'
             f'<div class="acts"><div class="seg"><span>{I("crop_square")}1</span><span>{I("grid_view")}4</span><span>{I("apps")}9</span>'
             f'<span class="on">{I("view_quilt", True)}1+5</span></div>'
-            f'<span class="flt">{I("video_library")}<b>Grup: Semua kamera</b>{I("expand_more")}</span>'
-            f'<span class="flt" style="gap:10px">Overlay AI {tg(True)}</span><span class="flt" style="gap:10px">Sorotan otomatis {tg(True)}</span></div></div>'
+            f'<span class="flt">{I("video_library")}<b>Camera Group: Semua</b>{I("expand_more")}</span>'
+            f'<span class="flt" style="gap:10px">AI Overlay {tg(True)}</span><span class="flt" style="gap:10px">Auto Pop-up {tg(True)}</span></div></div>'
             f'<div style="display:grid;grid-template-columns:1fr 440px;gap:16px;flex:1;min-height:0">'
             f'<div class="col" style="gap:16px">{wall}{timeline}</div><div class="col" style="gap:16px">{mini}{alerts}</div></div>')
     return app("live", body, clock="10:42")
@@ -971,8 +972,8 @@ def p03_live() -> str:
 
 def p04_peta() -> str:
     chips = "".join(f'<span class="row" style="gap:6px;background:rgba(10,14,19,.85);color:#e9eef4;padding:4px 9px;border-radius:8px;font-size:11.5px;font-weight:500">'
-                    f'{tg(on)}{n}</span>' for n, on in (("Orang", True), ("Forklift & pallet truck", True), ("Zona", True),
-                                                       ("Garis hitung", True), ("Jangkauan kamera", True), ("Jejak 3 dtk", False)))
+                    f'{tg(on)}{n}</span>' for n, on in (("People", True), ("Forklift & Pallet Truck", True), ("Zones", True),
+                                                       ("Line Crossing", True), ("Camera Coverage", True), ("Trail 3 dtk", False)))
     mapc = (f'<section class="card" style="background:#0a0e13;border-color:#0a0e13;padding:10px;position:relative;width:860px">'
             f'<img src="../img/plan_live.png" style="width:840px;height:821px;display:block;border-radius:8px">'
             f'<div style="position:absolute;left:22px;top:22px;display:flex;flex-direction:column;gap:6px">{chips}</div>'
@@ -984,38 +985,38 @@ def p04_peta() -> str:
         f'<div class="col" style="gap:4px;padding:2px 0"><div class="row" style="gap:8px;color:var(--text-2);font-size:13px;font-weight:500">'
         f'<span class="it {t}" style="width:28px;height:28px">{I(ic, True, 17)}</span>{a}</div><b class="tn" style="font-size:26px">{b}</b>'
         f'<span class="mut" style="font-size:12px">{c}</span></div>'
-        for ic, t, a, b, c in (("groups", "cyan", "Orang", "31", "22 bergerak · 9 diam"), ("forklift", "amber", "Forklift", "3 / 5", "bergerak / terlihat"),
-                               ("pallet", "amber", "Pallet truck", "2", "1 bergerak"), ("warning", "red", "Near miss", "1", "10:41:58 · CAM 0001")))
-    now = card("Di lantai sekarang", f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">{stats}</div>',
-               icon="sensors", right='<span class="mut">dari 15 kamera · diperbarui 10× per detik</span>')
-    zrows = [("1", "Staging A", "area", "0", "1 dtk / orang", "—"), ("2", "Area kerja timur", "area", "2", "5 dtk / orang", "APD wajib"),
-             ("3", "Area utara", "area", "1", "8 dtk / orang", "—"), ("4", "Area selatan", "area", "0", "—", "—"),
-             ("5", "Jalur forklift tengah", "vehicle_lane", "0", "1 kali dimasuki", "Jalur forklift · near miss · kecepatan"),
-             ("6", "Lorong satu arah", "one_way", "0", "11 melawan arah hari ini", "Satu arah")]
+        for ic, t, a, b, c in (("groups", "cyan", "Orang", "31", "22 bergerak · 9 diam"), ("forklift", "amber", "Forklift", "3 / 5", "aktif"),
+                               ("pallet", "amber", "Pallet truck", "2", "1 bergerak"), ("warning", "red", "Near Miss", "1", "10:41:58 · CAM 0001")))
+    now = card("Live Count", f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">{stats}</div>',
+               icon="sensors", right='<span class="mut">15 kamera · update 10×/detik</span>')
+    zrows = [("1", "Staging A", "area", "0", "rata-rata 1 dtk", "—"), ("2", "Area kerja timur", "area", "2", "rata-rata 5 dtk", "Wajib APD"),
+             ("3", "Area utara", "area", "1", "rata-rata 8 dtk", "—"), ("4", "Area selatan", "area", "0", "—", "—"),
+             ("5", "Jalur forklift tengah", "vehicle_lane", "0", "1 Intrusion", "Intrusion · Near Miss · Overspeed"),
+             ("6", "Lorong satu arah", "one_way", "0", "11 Wrong Way hari ini", "Wrong Way")]
     zc = {"area": "#94a3b8", "vehicle_lane": "#f59e0b", "one_way": "#f472b6"}
     zt = "".join(f'<tr><td><span class="row" style="gap:8px"><b class="tn" style="width:22px;height:22px;border-radius:6px;background:#0f172a;color:#fff;display:grid;place-items:center;font-size:11.5px">{k}</b>'
                  f'<i class="sw" style="background:{zc[kind]}"></i>{n}</span></td><td class="tn" style="font-weight:600">{a}</td><td class="sec">{b}</td><td class="sec" style="font-size:12.5px">{c}</td></tr>'
                  for k, n, kind, a, b, c in zrows)
     lt = "".join(f'<tr><td><span class="row" style="gap:8px"><b class="tn" style="width:22px;height:22px;border-radius:6px;background:#e2e8f0;display:grid;place-items:center;font-size:11.5px">{k}</b>{n}</span></td>'
                  f'<td class="tn"><span class="up" style="color:var(--text)">{I("north", size=15)}{a}</span></td><td class="tn"><span class="up" style="color:var(--text)">{I("south", size=15)}{b}</span></td><td class="sec" style="font-size:12.5px">{c}</td></tr>'
-                 for k, n, a, b, c in (("A", "Lintasan timur", "412", "405", "puncak 09:00–09:15"),
-                                       ("B", "Lintasan area kerja", "233", "229", "puncak 13:30"),
-                                       ("C", "Penyeberangan jalur forklift", "96", "101", "aturan: hanya di garis ini")))
-    zones = card("Zona & garis hitung",
-                 f'<table class="tbl cp"><thead><tr><th>Zona</th><th>Orang sekarang</th><th>Lama tinggal</th><th>Aturan aktif</th></tr></thead><tbody>{zt}</tbody></table>'
-                 f'<table class="tbl cp" style="margin-top:8px"><thead><tr><th>Garis hitung</th><th>Masuk hari ini</th><th>Keluar</th><th>Catatan</th></tr></thead><tbody>{lt}</tbody></table>',
-                 icon="polyline", right=f'<span class="lnk">Ubah di Zona & Aturan {I("arrow_forward", size=16)}</span>', cb_style="padding:12px 0 8px")
-    replay = card("Putar ulang 3D", f'<div class="row" style="gap:16px;align-items:stretch">'
+                 for k, n, a, b, c in (("A", "Line A · Timur", "412", "405", "peak 09:00–09:15"),
+                                       ("B", "Line B · Area Kerja", "233", "229", "peak 13:30"),
+                                       ("C", "Line C · Penyeberangan Forklift", "96", "101", "rule: hanya di line ini")))
+    zones = card("Zona & Line Crossing",
+                 f'<table class="tbl cp"><thead><tr><th>Zona</th><th>Orang Saat Ini</th><th>Dwell Time</th><th>Active Rules</th></tr></thead><tbody>{zt}</tbody></table>'
+                 f'<table class="tbl cp" style="margin-top:8px"><thead><tr><th>Line Crossing</th><th>Masuk</th><th>Keluar</th><th>Catatan</th></tr></thead><tbody>{lt}</tbody></table>',
+                 icon="polyline", right=f'<span class="lnk">Edit di Zona & Rule {I("arrow_forward", size=16)}</span>', cb_style="padding:12px 0 8px")
+    replay = card("3D Replay", f'<div class="row" style="gap:16px;align-items:stretch">'
                                     f'<div class="tile" style="width:256px;height:144px;flex:none"><img src="../img/replay_3d.jpg" style="object-position:50% 40%">'
                                     f'<span style="position:absolute;inset:0;display:grid;place-items:center">{I("play_circle", True, 54, "#fff")}</span></div>'
                                     f'<div class="col" style="gap:10px;font-size:13.5px"><b style="font-size:14px">Lihat ulang dari sudut mana pun</b>'
                                     f'<span class="sec">Semua kamera disinkronkan ke satu ruang 3D: berguna untuk investigasi insiden dan pelatihan.</span>'
                                     f'<span class="sec">Pilih rentang waktu atau langsung dari detail insiden.</span>'
-                                    f'<span class="btn sm" style="align-self:flex-start;margin-top:auto">{I("view_in_ar")}Buka replay 3D</span></div></div>',
-                  icon="view_in_ar", right=poc())
-    body = (f'<div class="ph"><div><h1>Peta Lantai Digital</h1><p>Satu peta dari 15 kamera · setiap orang dan forklift dalam meter · satu ID yang sama di semua kamera</p></div>'
-            f'<div class="acts"><div class="seg"><span class="on">{I("radio_button_checked", True)}Langsung</span><span>{I("local_fire_department")}Heatmap</span>'
-            f'<span>{I("history")}Putar ulang</span></div><span class="btn">{I("fullscreen")}Layar penuh</span></div></div>'
+                                    f'<span class="btn sm" style="align-self:flex-start;margin-top:auto">{I("view_in_ar")}Buka 3D Replay</span></div></div>',
+                  icon="view_in_ar")
+    body = (f'<div class="ph"><div><h1>Live Map</h1><p>Posisi real-time orang & forklift dari 15 kamera · ID tetap lintas kamera</p></div>'
+            f'<div class="acts"><div class="seg"><span class="on">{I("radio_button_checked", True)}Live</span><span>{I("local_fire_department")}Heatmap</span>'
+            f'<span>{I("history")}Playback</span></div><span class="btn">{I("fullscreen")}Fullscreen</span></div></div>'
             f'<div style="display:grid;grid-template-columns:860px 1fr;gap:16px;flex:1;min-height:0;align-items:start">{mapc}'
             f'<div class="col" style="gap:16px;min-width:0">{now}{zones}{replay}</div></div>')
     return app("peta", body, clock="10:42")
@@ -1026,15 +1027,15 @@ def p05_insiden() -> str:
         f'<section class="card" style="padding:14px 18px;flex-direction:row;align-items:center;gap:14px"><span class="it {t}">{I(ic, True, 19)}</span>'
         f'<div><div class="sec" style="font-size:12.5px;font-weight:500">{a}</div><div class="row" style="gap:8px"><b class="tn" style="font-size:22px">{b}</b>'
         f'<span class="mut" style="font-size:12.5px">{c}</span></div></div></section>'
-        for ic, t, a, b, c in (("pending_actions", "red", "Terbuka", "7", "1 tinggi · 2 belum ditanggapi"),
-                               ("timer", "blue", "Waktu tanggap median", "3 mnt 40 dtk", "target ≤ 15 mnt (tinggi)"),
-                               ("verified", "green", "Selesai sesuai SLA", "94%", "30 hari terakhir"),
-                               ("block", "slate", "Ditandai alarm palsu", "6%", "dipakai untuk melatih ulang AI")))
+        for ic, t, a, b, c in (("pending_actions", "red", "Open", "7", "1 High · 2 belum direspons"),
+                               ("timer", "blue", "Response Time (median)", "3 mnt 40 dtk", "target ≤ 15 mnt (High)"),
+                               ("verified", "green", "SLA Achievement", "94%", "30 hari terakhir"),
+                               ("block", "slate", "False Alarm Rate", "6%", "jadi data perbaikan AI")))
     rows = []
     for k, inc in enumerate([i for i in INCIDENTS if i[0] != "0137"]):
         iid, e, s, title, detail, place, cams, t, ago, st, owner, sla = inc
         who = (f'<span class="row" style="gap:8px">{avatar(owner, 26)}<span>{owner}</span></span>' if owner
-               else f'<span class="btn sm">{I("person_add")}Tugaskan</span>')
+               else f'<span class="btn sm">{I("person_add")}Assign</span>')
         rows.append(
             f'<tr class="{"on" if k in (1, 4) else ""}"><td style="width:34px">{I("check_box" if k in (1, 4) else "check_box_outline_blank", k in (1, 4), 20, "var(--brand)" if k in (1, 4) else "var(--text-3)")}</td>'
             f'<td style="width:108px;padding-top:7px;padding-bottom:7px">{img(snap(e), 90, 50)}</td>'
@@ -1045,23 +1046,23 @@ def p05_insiden() -> str:
             f'<td style="width:130px"><div class="tn" style="font-size:12px;font-weight:600;color:{sla[2]}">{sla[0]}</div>'
             f'<div class="prog" style="margin-top:6px"><i style="width:{sla[1] * 100:.0f}%;background:{sla[2]}"></i></div></td>'
             f'<td style="width:40px">{I("more_vert", size=20, color="var(--text-3)")}</td></tr>')
-    tabs = ('<div class="tabs"><span class="on">Semua <span class="n">42</span></span><span>Baru <span class="n">2</span></span>'
-            '<span>Ditangani <span class="n">5</span></span><span>Selesai <span class="n">33</span></span><span>Alarm palsu <span class="n">2</span></span></div>')
+    tabs = ('<div class="tabs"><span class="on">Semua <span class="n">42</span></span><span>New <span class="n">2</span></span>'
+            '<span>In Progress <span class="n">5</span></span><span>Resolved <span class="n">33</span></span><span>False Alarm <span class="n">2</span></span></div>')
     filters = (f'<div class="row" style="padding:12px 18px;gap:8px"><span class="inp" style="width:300px">{I("search", size=18)}Cari ID, orang, kamera…</span>'
                + "".join(f'<span class="flt">{a}: <b>{b}</b>{I("expand_more")}</span>' for a, b in
-                         (("Tingkat", "Semua"), ("Jenis", "Semua"), ("Zona", "Semua"), ("Kamera", "Semua"), ("PJ", "Semua"), ("Waktu", "Hari ini")))
-               + f'<span class="btn sm ghost" style="margin-left:auto">{I("tune")}Simpan tampilan</span></div>')
+                         (("Severity", "Semua"), ("Jenis Event", "Semua"), ("Zona", "Semua"), ("Kamera", "Semua"), ("PIC", "Semua"), ("Waktu", "Hari ini")))
+               + f'<span class="btn sm ghost" style="margin-left:auto">{I("tune")}Simpan Filter</span></div>')
     bulk = (f'<div class="row" style="margin:auto 18px 14px;padding:10px 14px;border-radius:10px;background:#0f172a;color:#fff;gap:14px;font-size:13px">'
-            f'<b>2 dipilih</b><span class="row" style="gap:6px;color:#cbd5e1">{I("person_add", size=18)}Tugaskan ke…</span>'
-            f'<span class="row" style="gap:6px;color:#cbd5e1">{I("swap_horiz", size=18)}Ubah status</span>'
-            f'<span class="row" style="gap:6px;color:#cbd5e1">{I("block", size=18)}Tandai alarm palsu</span>'
-            f'<span class="row" style="gap:6px;color:#cbd5e1">{I("picture_as_pdf", size=18)}Ekspor bukti</span>'
+            f'<b>2 dipilih</b><span class="row" style="gap:6px;color:#cbd5e1">{I("person_add", size=18)}Assign ke…</span>'
+            f'<span class="row" style="gap:6px;color:#cbd5e1">{I("swap_horiz", size=18)}Ubah Status</span>'
+            f'<span class="row" style="gap:6px;color:#cbd5e1">{I("block", size=18)}Tandai False Alarm</span>'
+            f'<span class="row" style="gap:6px;color:#cbd5e1">{I("picture_as_pdf", size=18)}Ekspor Bukti</span>'
             f'<span style="margin-left:auto;color:#94a3b8">{I("close", size=18)}</span></div>')
-    table = (f'<section class="card" style="flex:1">{tabs}{filters}<table class="tbl"><thead><tr><th></th><th>Bukti</th><th>Kejadian</th><th>Tingkat</th>'
-             f'<th>Lokasi & kamera</th><th>Waktu</th><th>Status</th><th>Penanggung jawab</th><th>SLA tanggap</th><th></th></tr></thead>'
+    table = (f'<section class="card" style="flex:1">{tabs}{filters}<table class="tbl"><thead><tr><th></th><th>Snapshot</th><th>Event</th><th>Severity</th>'
+             f'<th>Lokasi & kamera</th><th>Waktu</th><th>Status</th><th>PIC</th><th>SLA</th><th></th></tr></thead>'
              f'<tbody>{"".join(rows)}</tbody></table>{bulk}</section>')
-    body = (f'<div class="ph"><div><h1>Pusat Insiden</h1><p>Setiap peringatan AI menjadi insiden: ditugaskan, ditangani, ditutup dengan bukti</p></div>'
-            f'<div class="acts"><span class="btn">{I("download")}Ekspor CSV</span><span class="btn pri">{I("add")}Insiden manual</span></div></div>'
+    body = (f'<div class="ph"><div><h1>Insiden</h1><p>Setiap alert AI otomatis jadi insiden: assign ke PIC, tangani, selesaikan dengan bukti</p></div>'
+            f'<div class="acts"><span class="btn">{I("download")}Ekspor CSV</span><span class="btn pri">{I("add")}Buat Insiden</span></div></div>'
             f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">{stats}</div>{table}')
     return app("insiden", body)
 
@@ -1070,7 +1071,7 @@ def p06_detail() -> str:
     player = (f'<section class="card" style="padding:0;overflow:hidden;background:#000;border-color:#000">'
               f'<div class="tile" style="width:100%;height:580px;border-radius:0"><img src="../img/evidence_0001_before.jpg">'
               f'<span class="tl" style="font-size:12.5px;padding:5px 10px"><span class="dot" style="color:#ef4444"></span>CAM 0001 · Area konveyor barat · 10:41:58</span>'
-              f'<span class="tr" style="font-size:12.5px;padding:5px 10px">{I("auto_awesome", True)}Ditandai AI · aturan jarak 1,5 m</span>'
+              f'<span class="tr" style="font-size:12.5px;padding:5px 10px">{I("auto_awesome", True)}AI Detection · Rule: jarak &lt; 1,5 m</span>'
               f'<div style="position:absolute;left:0;right:0;bottom:0;padding:34px 18px 14px;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff">'
               f'<div style="position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.25)">'
               f'<i style="position:absolute;left:0;top:0;bottom:0;width:48%;background:#fff;border-radius:3px"></i>'
@@ -1078,26 +1079,26 @@ def p06_detail() -> str:
               f'<i style="position:absolute;left:62%;top:-4px;width:4px;height:14px;background:#ef4444;opacity:.6;border-radius:2px"></i></div>'
               f'<div class="row" style="margin-top:10px;gap:14px;font-size:13px">{I("replay_10", False, 22)}{I("play_arrow", True, 30)}{I("forward_10", False, 22)}'
               f'<span class="tn">−00:01 / klip 00:20 (10 dtk sebelum – 10 dtk sesudah)</span>'
-              f'<span style="margin-left:auto" class="row">{I("speed", size=18)}1×</span><span class="row">{I("view_in_ar", size=18)}Replay 3D</span>'
+              f'<span style="margin-left:auto" class="row">{I("speed", size=18)}1×</span><span class="row">{I("view_in_ar", size=18)}3D Replay</span>'
               f'<span class="row">{I("fullscreen", size=20)}</span></div></div></div></section>')
     shots = "".join(f'<div class="col" style="gap:6px">{img(src, 214, 120)}<span class="sec tn" style="font-size:12px">{t}</span></div>'
                     for src, t in (("../img/evidence_0001_before.jpg", "10:41:58 · terdeteksi"), ("../img/cam_0001.jpg", "10:41:59"),
                                    ("../img/evidence_0001.jpg", "10:42:00 · forklift melintas")))
-    shots_card = card("Cuplikan bukti", f'<div class="row" style="gap:12px;align-items:flex-start">{shots}</div>', icon="photo_library",
-                      right=f'<span class="lnk">{I("add_photo_alternate", size=16)} Tambah foto lapangan</span>')
-    mapcrop = card("Posisi di peta", f'<div style="border-radius:10px;overflow:hidden;background:#0a0e13;height:150px;position:relative">'
+    shots_card = card("Snapshot", f'<div class="row" style="gap:12px;align-items:flex-start">{shots}</div>', icon="photo_library",
+                      right=f'<span class="lnk">{I("add_photo_alternate", size=16)} Tambah Foto</span>')
+    mapcrop = card("Posisi di Live Map", f'<div style="border-radius:10px;overflow:hidden;background:#0a0e13;height:150px;position:relative">'
                                      f'<img src="../img/plan_live.png" style="width:900px;margin:-431px 0 0 -236px;display:block"></div>'
-                                     f'<div class="mut" style="font-size:12px;margin-top:8px">Lintasan forklift · ±0,2 m</div>', icon="map")
-    kv = (f'<div class="kv"><span>Aturan</span><span>Pejalan kaki ≤ 1,5 m dari forklift bergerak</span>'
-          f'<span>Pihak terlibat</span><span class="row" style="gap:6px">{bd("P14 · pejalan kaki", "slate", "directions_walk")}{bd("F12 · forklift 4 km/j", "amber", "forklift")}</span>'
-          f'<span>Lokasi</span><span>Lintasan forklift, dekat Area konveyor barat</span>'
-          f'<span>Kamera</span><span class="row" style="gap:6px">{cam("CAM 0001")}<span class="mut" style="font-size:12.5px">hanya kamera ini yang melihat</span></span>'
-          f'<span>Terdeteksi</span><span class="tn">Senin, 5 Okt 2026 · 10:41:58 WIB</span>'
-          f'<span>Penanggung jawab</span><span class="row" style="gap:8px">{avatar("Budi Santoso", 24)}Budi Santoso · Supervisor K3</span>'
-          f'<span>SLA</span><span class="row" style="gap:8px"><span class="tn" style="font-weight:600;color:#079455">ditanggapi dalam 33 dtk</span>'
-          f'<span class="mut">· selesai ≤ 24 jam</span></span></div>')
+                                     f'<div class="mut" style="font-size:12px;margin-top:8px">Jalur forklift · akurasi ±0,2 m</div>', icon="map")
+    kv = (f'<div class="kv"><span>Rule</span><span>Near Miss · jarak orang ≤ 1,5 m dari forklift bergerak</span>'
+          f'<span>Terlibat</span><span class="row" style="gap:6px">{bd("P14 · pejalan kaki", "slate", "directions_walk")}{bd("F12 · forklift 4 km/jam", "amber", "forklift")}</span>'
+          f'<span>Lokasi</span><span>Jalur forklift, dekat Area konveyor barat</span>'
+          f'<span>Kamera</span><span class="row" style="gap:6px">{cam("CAM 0001")}<span class="mut" style="font-size:12.5px">1 kamera</span></span>'
+          f'<span>Waktu Deteksi</span><span class="tn">Senin, 5 Okt 2026 · 10:41:58 WIB</span>'
+          f'<span>PIC</span><span class="row" style="gap:8px">{avatar("Budi Santoso", 24)}Budi Santoso · Supervisor K3</span>'
+          f'<span>SLA</span><span class="row" style="gap:8px"><span class="tn" style="font-weight:600;color:#079455">Response 33 dtk</span>'
+          f'<span class="mut">· Resolution ≤ 24 jam</span></span></div>')
     summary = card("Ringkasan", kv, icon="info")
-    capa = card("Tindakan korektif (CAPA)", "".join(
+    capa = card("Corrective Action (CAPA)", "".join(
         f'<div class="chk">{I("check_circle" if done else "radio_button_unchecked", done, 20, "#079455" if done else "var(--text-3)")}'
         f'<div class="grow"><div style="{"text-decoration:line-through;color:var(--text-3)" if done else ""}">{a}</div>'
         f'<div class="mut" style="font-size:12px">{b}</div></div>{avatar(c, 24)}</div>'
@@ -1105,19 +1106,19 @@ def p06_detail() -> str:
                               ("Pasang cermin cembung di persimpangan", "jatuh tempo 12 Okt", "Fajar Nugroho", False),
                               ("Tinjau marka penyeberangan pejalan kaki", "jatuh tempo 9 Okt", "Siti Rahma", False))),
         icon="task_alt", right=f'<span class="lnk">{I("add", size=16)} Tambah</span>', cb_style="padding-top:6px")
-    tl = [("auto_awesome", "#2563eb", "10:41:58", "AI mendeteksi near miss, CAM 0001 disorot otomatis di Live Monitoring"),
+    tl = [("auto_awesome", "#2563eb", "10:41:58", "AI mendeteksi Near Miss, CAM 0001 auto pop-up di Live View"),
           ("chat", "#079455", "10:41:59", "WhatsApp & push terkirim ke Budi Santoso (Supervisor K3 shift)"),
           ("visibility", "#64748b", "10:42:20", "Dibaca Budi Santoso"),
-          ("assignment_ind", "#d97706", "10:42:31", "Status → Ditangani oleh Budi Santoso"),
+          ("assignment_ind", "#d97706", "10:42:31", "Status → In Progress (Budi Santoso)"),
           ("description", "#64748b", "10:58:04", "Catatan: operator F12 tidak membunyikan klakson di persimpangan")]
     tlh = "".join(f'<div class="row" style="gap:12px;align-items:flex-start;padding:6px 0"><span class="it" style="width:28px;height:28px;background:{c}1a;color:{c}">{I(ic, True, 16)}</span>'
                   f'<div class="grow" style="font-size:13px"><b class="tn" style="font-size:12.5px">{t}</b><div class="sec">{x}</div></div></div>' for ic, c, t, x in tl)
-    timeline = card("Linimasa", tlh, icon="history", cb_style="padding-top:4px", style="flex:1")
-    body = (f'<div class="ph"><div><div class="crumb">Pusat Insiden {I("chevron_right", size=16)} INS-0142</div>'
-            f'<div class="row" style="gap:12px"><h1>Nyaris tertabrak forklift</h1>{sev("high")}{bd("Ditangani", "amber", "assignment_ind")}</div>'
-            f'<p>Senin, 5 Oktober 2026 · 10:41:58 WIB · Lintasan forklift · CAM 0001</p></div>'
-            f'<div class="acts"><span class="btn">{I("block")}Alarm palsu</span><span class="btn">{I("share")}Bagikan</span>'
-            f'<span class="btn">{I("picture_as_pdf")}Ekspor bukti (PDF)</span><span class="btn pri">{I("check")}Selesaikan</span></div></div>'
+    timeline = card("Timeline", tlh, icon="history", cb_style="padding-top:4px", style="flex:1")
+    body = (f'<div class="ph"><div><div class="crumb">Insiden {I("chevron_right", size=16)} INS-0142</div>'
+            f'<div class="row" style="gap:12px"><h1>Near Miss</h1>{sev("high")}{bd("In Progress", "amber", "assignment_ind")}</div>'
+            f'<p>Senin, 5 Oktober 2026 · 10:41:58 WIB · Jalur forklift · CAM 0001</p></div>'
+            f'<div class="acts"><span class="btn">{I("block")}False Alarm</span><span class="btn">{I("share")}Bagikan</span>'
+            f'<span class="btn">{I("picture_as_pdf")}Ekspor Laporan Insiden (PDF)</span><span class="btn pri">{I("check")}Selesaikan</span></div></div>'
             f'<div style="display:grid;grid-template-columns:1fr 560px;gap:16px;flex:1;min-height:0">'
             f'<div class="col" style="gap:16px">{player}<div style="display:grid;grid-template-columns:1fr 330px;gap:16px">{shots_card}{mapcrop}</div></div>'
             f'<div class="col" style="gap:16px">{summary}{capa}{timeline}</div></div>')
@@ -1127,50 +1128,50 @@ def p06_detail() -> str:
 def p07_cari() -> str:
     q = "orang tanpa rompi di area kerja timur pagi ini"
     chips = "".join(f'<span class="bd blue" style="height:28px;font-size:12.5px;padding:0 10px">{a}: {b} {I("close", size=15)}</span>'
-                    for a, b in (("Jenis", "Tanpa rompi"), ("Zona", "Area kerja timur"), ("Waktu", "hari ini 07:00–10:43"),
-                                 ("Kamera", "semua yang melihat zona (3)")))
+                    for a, b in (("Event", "Tanpa APD · Rompi"), ("Zona", "Area kerja timur"), ("Waktu", "hari ini 07:00–10:43"),
+                                 ("Kamera", "3 (coverage zona)")))
     hero = (f'<section class="card" style="padding:20px 22px;gap:14px"><div class="row" style="gap:12px">'
             f'<div class="row grow" style="height:58px;border:2px solid var(--brand);border-radius:12px;padding:0 16px;gap:12px;box-shadow:0 0 0 4px #dbe8fe">'
             f'{I("auto_awesome", True, 24, "var(--brand)")}<span style="font-size:18px;font-weight:500">{q}</span>'
             f'<span class="i" style="margin-left:auto;color:var(--text-3)">mic</span></div>'
             f'<span class="btn pri" style="height:58px;padding:0 26px;font-size:15px">{I("search")}Cari</span></div>'
-            f'<div class="row" style="gap:8px;flex-wrap:wrap"><span class="mut" style="font-size:13px">Dipahami sebagai</span>{chips}'
+            f'<div class="row" style="gap:8px;flex-wrap:wrap"><span class="mut" style="font-size:13px">Filter:</span>{chips}'
             f'<span class="mut" style="margin-left:auto;font-size:13px">6 hasil · 0,4 dtk · dicari di 3 kamera</span></div></section>')
-    picks = [(ev2(13), "P66", "Tanpa rompi", "10:24:12"), (ev2(11), "P60", "Tanpa rompi", "10:21:40"),
-             (ev2(12), "P67", "Tanpa helm & rompi", "10:37:41"), (ev2(9), "P30", "Tanpa rompi", "09:58:03"),
-             (ev2(3), "P4", "Tanpa rompi", "09:12:26"), (ev2(1), "P3", "Tanpa rompi", "08:47:15")]
+    picks = [(ev2(13), "P66", "Tanpa APD · Rompi", "10:24:12"), (ev2(11), "P60", "Tanpa APD · Rompi", "10:21:40"),
+             (ev2(12), "P67", "Tanpa APD · Helm & Rompi", "10:37:41"), (ev2(9), "P30", "Tanpa APD · Rompi", "09:58:03"),
+             (ev2(3), "P4", "Tanpa APD · Rompi", "09:12:26"), (ev2(1), "P3", "Tanpa APD · Rompi", "08:47:15")]
     res = "".join(
         f'<section class="card" style="overflow:hidden">{img(snap(e), "100%", 214, "border-radius:0")}'
         f'<div style="padding:12px 14px 14px"><div class="row" style="gap:8px"><b style="font-size:14px">{t}</b>{bd(p, "slate", "person")}'
         f'<span class="mut tn" style="margin-left:auto;font-size:12.5px">{tm}</span></div>'
         f'<div class="row" style="gap:6px;margin-top:6px">{cam("CAM 0003")}<span class="mut" style="font-size:12.5px">Area kerja timur</span></div>'
         f'<div class="row" style="gap:8px;margin-top:12px"><span class="btn sm">{I("play_arrow", True)}Putar klip</span>'
-        f'<span class="btn sm">{I("add")}Jadikan insiden</span></div></div></section>' for e, p, t, tm in picks)
+        f'<span class="btn sm">{I("add")}Buat Insiden</span></div></div></section>' for e, p, t, tm in picks)
     grid = f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">{res}</div>'
     examples = "".join(f'<div class="row" style="gap:10px;padding:9px 0;border-bottom:1px solid var(--hair);font-size:13.5px">{I(ic, False, 19, "var(--text-3)")}<span>“{x}”</span></div>'
-                       for ic, x in (("forklift", "forklift lewat 5 km/j minggu ini"), ("do_not_step", "pejalan kaki masuk jalur forklift di dok selatan"),
+                       for ic, x in (("forklift", "forklift > 5 km/jam minggu ini"), ("do_not_step", "pejalan kaki masuk jalur forklift di dok selatan"),
                                      ("groups", "kerumunan lebih dari 4 orang setelah jam 14"), ("route", "melawan arah di lorong satu arah kemarin"),
                                      ("hourglass_bottom", "orang diam lebih dari 10 menit di staging")))
     saved = "".join(f'<div class="row" style="gap:10px;padding:9px 0;border-bottom:1px solid var(--hair);font-size:13.5px">{I("bookmark", True, 19, "var(--brand)")}'
                     f'<span class="grow">{x}</span>{I("notifications_active" if on else "notifications_off", on, 18, "var(--brand)" if on else "var(--text-3)")}</div>'
-                    for x, on in (("APD tidak lengkap · Area kerja timur", True), ("Near miss · semua zona", True), ("Forklift ngebut · dok", False)))
-    side = (card("Contoh pertanyaan", examples, icon="lightbulb", cb_style="padding-top:4px") +
+                    for x, on in (("Tanpa APD · Area Kerja Timur", True), ("Near Miss · semua zona", True), ("Overspeed · Dok", False)))
+    side = (card("Contoh Pencarian", examples, icon="lightbulb", cb_style="padding-top:4px") +
             card("Pencarian tersimpan", saved, icon="bookmarks", cb_style="padding-top:4px") +
             f'<section class="card" style="padding:18px;background:linear-gradient(135deg,#eff5ff,#fff);gap:10px">'
-            f'<div class="row">{I("bolt", True, 22, "var(--brand)")}<b>Jadikan aturan</b></div>'
-            f'<span class="sec" style="font-size:13.5px">Beri tahu Supervisor K3 lewat WhatsApp setiap kali “tanpa rompi di Area kerja timur” terjadi lagi.</span>'
-            f'<span class="btn pri" style="align-self:flex-start">{I("add_alert")}Buat aturan dari pencarian ini</span></section>')
-    body = (f'<div class="ph"><div><div class="row" style="gap:10px"><h1>Pencarian Kejadian</h1>{poc()}</div>'
-            f'<p>Tanya dengan bahasa sehari-hari · AI mencari di semua kamera, kejadian dan rekaman 30 hari</p></div></div>{hero}'
+            f'<div class="row">{I("bolt", True, 22, "var(--brand)")}<b>Buat Alert Rule</b></div>'
+            f'<span class="sec" style="font-size:13.5px">Beri tahu Supervisor K3 lewat WhatsApp setiap kali “Tanpa APD · Rompi di Area kerja timur” terjadi lagi.</span>'
+            f'<span class="btn pri" style="align-self:flex-start">{I("add_alert")}Buat Alert Rule dari Pencarian Ini</span></section>')
+    body = (f'<div class="ph"><div><div class="row" style="gap:10px"><h1>Smart Search</h1></div>'
+            f'<p>Cari pakai bahasa sehari-hari · semua kamera, event & rekaman 30 hari</p></div></div>{hero}'
             f'<div style="display:grid;grid-template-columns:1fr 420px;gap:16px;flex:1;min-height:0">{grid}<div class="col" style="gap:16px">{side}</div></div>')
     return app("cari", body, search="")
 
 
 def p08_laporan() -> str:
-    kpis = (kpi("verified_user", "blue", "Skor keselamatan", '82<small>/ 100</small>', f'{up("5 poin")} dari Agustus') +
-            kpi("warning", "red", "Nyaris tertabrak", "23", f'{up("31%", True, "down")} dari Agustus (33)') +
+    kpis = (kpi("verified_user", "blue", f'Safety Score {I("info", size=16, color="var(--text-3)")}', '82<small>/ 100</small>', f'{up("5 poin")} vs Agustus') +
+            kpi("warning", "red", "Near Miss", "23", f'{up("31%", True, "down")} vs Agustus (33)') +
             kpi("engineering", "amber", "Kepatuhan APD", "86%", f'{up("4 poin")} · target 95%') +
-            kpi("task_alt", "green", "Insiden selesai sesuai SLA", "94%", f'{up("2 poin")} · 241 insiden'))
+            kpi("task_alt", "green", "SLA Achievement", "94%", f'{up("2 poin")} · 241 insiden'))
     rnd = random.Random(7)
     days = [str(d) for d in range(1, 31)]
     helm = [round(min(99, 86 + d * 0.22 + rnd.uniform(-2.2, 2.2)), 1) for d in range(30)]
@@ -1179,30 +1180,30 @@ def p08_laporan() -> str:
                                               lo=70, hi=100, ticks=3, every=3, ref=("target 95%", 95), fmt=lambda v: f"{v:.0f}%",
                                               tip=(17, 14, 64, "Jumat, 18 Sep")),
                icon="show_chart", right=legend([("Helm", "var(--s1)", "swl"), ("Rompi", "var(--s2)", "swl"), ("Target", "var(--text-2)", "swd")]))
-    kinds = card("Pelanggaran per jenis", hbars([("Tanpa rompi", 212), ("Tanpa helm", 164), ("Masuk jalur forklift", 97),
-                                                 ("Melawan arah", 61), ("Nyaris tertabrak", 23), ("Forklift ngebut", 9)], label_w=160),
+    kinds = card("Pelanggaran per Jenis", hbars([("Tanpa APD · Rompi", 212), ("Tanpa APD · Helm", 164), ("Intrusion · Jalur Forklift", 97),
+                                                 ("Wrong Way", 61), ("Near Miss", 23), ("Overspeed", 9)], label_w=190),
                  icon="format_list_numbered", sub="September", cb_style="padding-top:8px")
-    weeks = card("Nyaris tertabrak per minggu", vbars([("Near miss", [8, 6, 5, 3, 1], "var(--s1)")], ["1–7", "8–14", "15–21", "22–28", "29–30"],
+    weeks = card("Near Miss per Minggu", vbars([("Near Miss", [8, 6, 5, 3, 1], "var(--s1)")], ["1–7", "8–14", "15–21", "22–28", "29–30"],
                                                        470, 300, ticks=4, ymax=8),
-                 icon="bar_chart", sub="cermin dipasang 14 Sep")
+                 icon="bar_chart", sub="CAPA: cermin cembung (14 Sep)")
     hours = [f"{h:02d}" for h in range(7, 23)]
     dn = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
     rnd = random.Random(3)
     peak = {2: 1.0, 3: 0.8, 7: 0.9, 8: 1.0, 9: 0.6}
     m = [[max(0, round((peak.get(h, 0.25) + rnd.uniform(-0.15, 0.2)) * (0.45 if d >= 5 else 1) * 10)) for h in range(16)] for d in range(7)]
-    heat = card("Jam rawan pelanggaran", heatgrid(m, hours, dn, 470, 262, every=3) + f'<div style="margin-top:8px">{ramp_legend("sedikit", "banyak")}</div>',
-                icon="calendar_view_week", sub="hari × jam")
+    heat = card("Heatmap Pelanggaran (hari × jam)", heatgrid(m, hours, dn, 470, 262, every=3) + f'<div style="margin-top:8px">{ramp_legend("rendah", "tinggi")}</div>',
+                icon="calendar_view_week")
     sched = "".join(f'<div class="row" style="gap:12px;padding:9px 0;border-bottom:1px solid var(--hair)"><span class="it {t}" style="width:30px;height:30px">{I(ic, True, 17)}</span>'
                     f'<div class="grow"><b style="font-size:13.5px">{a}</b><div class="mut" style="font-size:12px">{b}</div></div>{bd(f, "slate")}</div>'
-                    for ic, t, a, b, f in (("today", "blue", "Laporan akhir shift", "otomatis 15:05 · 23:05 · 07:05 → Manajer Gudang", "PDF"),
-                                           ("date_range", "blue", "Ringkasan mingguan manajemen", "Senin 08:00 → Direksi", "PDF"),
+                    for ic, t, a, b, f in (("today", "blue", "Laporan Akhir Shift", "otomatis 15:05 · 23:05 · 07:05 → Manajer Gudang", "PDF"),
+                                           ("date_range", "blue", "Laporan Mingguan Manajemen", "Senin 08:00 → Direksi", "PDF"),
                                            ("gavel", "violet", "Laporan bulanan SMK3 (PP 50/2012)", "tanggal 1 → Tim K3", "PDF · XLSX"),
                                            ("workspace_premium", "violet", "Paket bukti audit ISO 45001", "sesuai permintaan auditor", "ZIP")))
     reports = card("Laporan terjadwal", sched, icon="schedule_send", right=f'<span class="lnk">{I("add", size=16)} Jadwal baru</span>', cb_style="padding-top:2px")
-    body = (f'<div class="ph"><div><h1>Laporan & Kepatuhan K3</h1><p>Gudang Simulasi A · September 2026 · dibandingkan dengan Agustus</p></div>'
+    body = (f'<div class="ph"><div><h1>Laporan K3</h1><p>Gudang Simulasi A · September 2026 · dibandingkan dengan Agustus</p></div>'
             f'<div class="acts"><span class="flt">{I("calendar_month")}<b>1–30 Sep 2026</b>{I("expand_more")}</span>'
             f'<span class="flt">{I("warehouse")}<b>Gudang Simulasi A</b>{I("expand_more")}</span>'
-            f'<span class="btn">{I("schedule_send")}Jadwalkan</span><span class="btn pri">{I("picture_as_pdf")}Unduh PDF</span></div></div>'
+            f'<span class="btn">{I("schedule_send")}Jadwalkan Laporan</span><span class="btn pri">{I("picture_as_pdf")}Unduh PDF</span></div></div>'
             f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">{kpis}</div>'
             f'<div style="display:grid;grid-template-columns:1fr 560px;gap:16px">{apd}{kinds}</div>'
             f'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;flex:1;min-height:0">{weeks}{heat}{reports}</div>')
@@ -1264,39 +1265,39 @@ def p09_zona() -> str:
                  f'<b class="tn" style="width:20px;height:20px;border-radius:6px;background:{num_bg[z["kind"]]};color:#fff;display:grid;place-items:center;font-size:11px;flex:none">{n}</b>'
                  f'<span class="ell">{z["name"]}</span></div>' for n, z in enumerate(geo["zones"], 1))
     ll = "".join(f'<div class="row" style="gap:9px;padding:7px 8px;font-size:13px"><b style="width:20px;height:20px;border-radius:50%;border:2px solid #0f172a;display:grid;place-items:center;font-size:11px;flex:none">{ln["name"][0]}</b>'
-                 f'<span class="ell">{ln["name"].split(" · ")[1]}</span></div>' for ln in geo["lines"])
+                 f'<span style="line-height:1.3;font-size:12.5px">{LINE_LABEL[ln["name"][0]].replace(" · ", "&nbsp;·&nbsp;", 1).replace("Line ", "Line&nbsp;", 1)}</span></div>' for ln in geo["lines"])
     left = (f'<section class="card" style="padding:14px;flex-direction:row;gap:14px">'
-            f'<div style="width:186px;flex:none"><div class="sect">Zona (6)</div>{zl}<div class="sect" style="margin-top:14px">Garis hitung (3)</div>{ll}'
-            f'<span class="btn sm" style="margin-top:12px">{I("add")}Zona baru</span></div>{canvas}</section>')
-    rules = [("do_not_step", "Pejalan kaki masuk jalur", "medium", "orang di dalam zona ≥ 1 dtk", True),
-             ("warning", "Nyaris tertabrak", "high", "pejalan ≤ 1,5 m dari forklift bergerak", True),
-             ("speed", "Forklift ngebut", "high", "> 5 km/j selama ≥ 1 dtk", True),
-             ("engineering", "APD wajib", "medium", "tanpa helm / rompi ≥ 2 dtk", False)]
+            f'<div style="width:186px;flex:none"><div class="sect">Zona (6)</div>{zl}<div class="sect" style="margin-top:14px">Line Crossing (3)</div>{ll}'
+            f'<span class="btn sm" style="margin-top:12px">{I("add")}Tambah Zona</span></div>{canvas}</section>')
+    rules = [("do_not_step", "Intrusion", "medium", "orang di zona ≥ 1 dtk", True),
+             ("warning", "Near Miss", "high", "jarak orang ≤ 1,5 m dari forklift bergerak", True),
+             ("speed", "Overspeed", "high", "> 5 km/jam selama ≥ 1 dtk", True),
+             ("engineering", "Wajib APD", "medium", "tanpa helm/rompi ≥ 2 dtk", False)]
     rh = "".join(f'<div class="row" style="gap:12px;padding:11px 0;border-bottom:1px solid var(--hair)"><span class="it slate" style="width:32px;height:32px">{I(ic, True, 18)}</span>'
                  f'<div class="grow"><div class="row" style="gap:8px"><b style="font-size:13.5px">{a}</b>{sev(s)}</div><div class="mut" style="font-size:12.5px;margin-top:2px">{c}</div></div>{tg(on)}</div>'
                  for ic, a, s, c, on in rules)
     acts = "".join(f'<div class="row" style="gap:10px;padding:7px 0;font-size:13.5px">{I("check_box" if on else "check_box_outline_blank", on, 20, "var(--brand)" if on else "var(--text-3)")}{a}</div>'
-                   for a, on in (("Sorot kamera otomatis di Live Monitoring & Dashboard", True),
+                   for a, on in (("Auto Pop-up di Live View & Dashboard", True),
                                  ("WhatsApp + push ke Supervisor K3 yang sedang shift", True),
-                                 ("Bunyikan sirene lokal lewat webhook", False),
-                                 ("Eskalasi ke Manajer Gudang bila belum ditanggapi 5 mnt", True)))
-    props = (f'<div class="kv" style="grid-template-columns:120px 1fr"><span>Jenis</span><span><span class="flt" style="height:30px">{I("forklift")}<b>Jalur forklift</b>{I("expand_more")}</span></span>'
+                                 ("Bunyikan Sirene Lokal (default untuk Near Miss)", True),
+                                 ("Eskalasi ke Manajer Gudang bila belum direspons 5 mnt", True)))
+    props = (f'<div class="kv" style="grid-template-columns:120px 1fr"><span>Tipe Zona</span><span><span class="flt" style="height:30px">{I("forklift")}<b>Jalur forklift</b>{I("expand_more")}</span></span>'
              f'<span>Ukuran</span><span>43 × 3 m · 129 m²</span>'
-             f'<span>Dilihat oleh</span><span class="row" style="gap:6px">{cam("CAM 0001")}{cam("CAM 0005")}{cam("CAM 0010")}</span>'
-             f'<span>Berlaku</span><span><div class="seg"><span class="on">Setiap saat</span><span>Per shift</span><span>Jadwal khusus</span></div></span></div>')
+             f'<span>Camera Coverage</span><span class="row" style="gap:6px">{cam("CAM 0001")}{cam("CAM 0005")}{cam("CAM 0010")}</span>'
+             f'<span>Jadwal</span><span><div class="seg"><span class="on">24 Jam</span><span>Per Shift</span><span>Custom</span></div></span></div>')
     sim = (f'<div style="margin-top:14px;padding:14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border)">'
-           f'<div class="row" style="gap:10px">{I("science", True, 20, "var(--brand)")}<b style="font-size:13.5px">Uji pada rekaman 7 hari terakhir</b>'
+           f'<div class="row" style="gap:10px">{I("science", True, 20, "var(--brand)")}<b style="font-size:13.5px">Hasil Simulasi (7 hari terakhir)</b>'
            f'<span class="lnk" style="margin-left:auto">Lihat hasil {I("chevron_right", size=16)}</span></div>'
-           f'<div class="row" style="gap:18px;margin-top:10px;font-size:13px"><span><b class="tn" style="font-size:18px">41</b> <span class="mut">peringatan</span></span>'
-           f'<span><b class="tn" style="font-size:18px">≈ 6</b> <span class="mut">per hari</span></span>'
-           f'<span><b class="tn" style="font-size:18px">3</b> <span class="mut">perlu ditinjau</span></span>'
+           f'<div class="row" style="gap:18px;margin-top:10px;font-size:13px"><span><b class="tn" style="font-size:18px">41</b> <span class="mut">alert</span></span>'
+           f'<span><b class="tn" style="font-size:18px">≈ 6</b> <span class="mut">/hari</span></span>'
+           f'<span><b class="tn" style="font-size:18px">3</b> <span class="mut">perlu review</span></span>'
            f'<span style="margin-left:auto">{spark([5, 7, 6, 9, 4, 3, 7], 120, 30)}</span></div></div>')
-    right = card("Jalur forklift tengah", props + f'<div class="sect" style="margin-top:18px">Aturan di zona ini</div>{rh}'
-                 f'<div class="sect" style="margin-top:16px">Saat aturan terpicu</div>{acts}{sim}',
-                 icon="pentagon", right=f'<span class="bd amber">{I("forklift", True)}zona kendaraan</span>', style="flex:1")
-    body = (f'<div class="ph"><div><h1>Zona & Aturan</h1><p>Gambar zona di peta sekali saja · aturan berlaku di semua kamera yang melihat zona itu</p></div>'
-            f'<div class="acts"><span class="btn">{I("history")}Riwayat versi</span><span class="btn">{I("science")}Uji pada rekaman</span>'
-            f'<span class="btn pri">{I("check")}Simpan & terapkan</span></div></div>'
+    right = card("Jalur forklift tengah", props + f'<div class="sect" style="margin-top:18px">Rule di zona ini</div>{rh}'
+                 f'<div class="sect" style="margin-top:16px">Aksi saat rule terpicu</div>{acts}{sim}',
+                 icon="pentagon", right=f'<span class="bd amber">{I("forklift", True)}Zona Forklift</span>', style="flex:1")
+    body = (f'<div class="ph"><div><h1>Zona & Rule</h1><p>Gambar zona sekali di Live Map · rule otomatis berlaku di semua kamera yang meng-cover zona itu</p></div>'
+            f'<div class="acts"><span class="btn">{I("history")}Riwayat versi</span><span class="btn">{I("science")}Simulasi Rule</span>'
+            f'<span class="btn pri">{I("check")}Simpan & Aktifkan</span></div></div>'
             f'<div style="display:grid;grid-template-columns:1032px 1fr;gap:16px;flex:1;min-height:0">{left}{right}</div>')
     return app("zona", body)
 
@@ -1307,24 +1308,24 @@ def p10_kamera() -> str:
     passed = [c for c, v in cams.items() if v["passed"]]
     med = sorted(cams[c]["labels"]["floor_m_median"] for c in passed)
     median = med[len(med) // 2]
-    kpis = (kpi("wifi", "green", "Online", '19<small>/ 19</small>', "semua kamera mengirim gambar") +
-            kpi("verified", "blue", "Lolos verifikasi posisi", f'{len(passed)}<small>/ 19</small>', "dipakai di peta & analitik") +
-            kpi("error", "red", "Perlu tindakan", f"{19 - len(passed)}", "posisi meleset dari peta") +
-            kpi("straighten", "violet", "Selisih posisi median", f'{num(median, 2)} m', f"kamera yang lolos · batas {num(crit['floor_m'], 2)} m"))
+    kpis = (kpi("wifi", "green", "Online", '19<small>/ 19</small>', "semua stream aktif") +
+            kpi("verified", "blue", "Terkalibrasi", f'{len(passed)}<small>/ 19</small>', "aktif di Live Map & analitik") +
+            kpi("error", "red", "Perlu Kalibrasi", f"{19 - len(passed)}", "nonaktif di Live Map") +
+            kpi("straighten", "violet", "Akurasi Posisi (median)", f'{num(median, 2)} m', f"standar ≤ {num(crit['floor_m'], 2)} m"))
     order = sorted(cams, key=lambda c: (cams[c]["passed"], c))
-    uses = {"Camera_0003": ["Peta", "APD", "Garis"], "Camera_0001": ["Peta", "Near miss"], "Camera_0005": ["Peta", "Jalur"],
-            "Camera_0015": ["Peta", "Garis"], "Camera_0010": ["Peta", "Jalur"]}
+    uses = {"Camera_0003": ["Live Map", "APD", "Line Crossing"], "Camera_0001": ["Live Map", "Near Miss"], "Camera_0005": ["Live Map", "Intrusion"],
+            "Camera_0015": ["Live Map", "Line Crossing"], "Camera_0010": ["Live Map", "Intrusion"]}
     rows = []
     for cid in order[:11]:
         v = cams[cid]
         lab = v["labels"]
         ok = v["passed"]
-        verdict = (bd("Lolos", "green", "check_circle") if ok else bd("Gagal", "red", "cancel"))
-        why = (f'<span class="mut tn" style="font-size:12.5px">meleset {num(lab["floor_m_median"], 2)} m</span>' if ok else
-               f'<span class="tn" style="font-size:12.5px;color:#b42318">{num(lab["floor_m_median"], 2)} m · bias {num(lab["bias_px"], 1)} px</span>')
-        use = "".join(f'<span class="cam" style="background:#eff5ff;color:#1d4ed8">{u}</span>' for u in uses.get(cid, ["Peta"] if ok else []))
+        verdict = (bd("OK", "green", "check_circle") if ok else bd("Perlu Kalibrasi", "red", "cancel"))
+        why = (f'<span class="mut tn" style="font-size:12.5px">akurasi {num(lab["floor_m_median"], 2)} m</span>' if ok else
+               f'<span class="tn" style="font-size:12.5px;color:#b42318">meleset {num(lab["floor_m_median"], 2)} m</span>')
+        use = "".join(f'<span class="cam" style="background:#eff5ff;color:#1d4ed8">{u}</span>' for u in uses.get(cid, ["Live Map"] if ok else []))
         if not ok:
-            use = '<span class="mut" style="font-size:12.5px">tidak dipakai di peta</span>'
+            use = '<span class="mut" style="font-size:12.5px">Nonaktif di Live Map</span>'
         rows.append(f'<tr class="{"on" if cid == "Camera_0004" else ""}"><td><span class="row" style="gap:10px">{img(f"../img/thumb_{cid[-4:]}.jpg", 64, 36)}'
                     f'<span><b style="font-size:13px">{ops.cam_label(cid)}</b><div class="mut" style="font-size:12px">{CAMNAME[cid]}</div></span></span></td>'
                     f'<td>{status("Online")}</td><td class="tn sec" style="font-size:12.5px">{num(v["mount_height_m"], 1)} m · {num(v["tilt_deg"], 0)}°</td>'
@@ -1332,34 +1333,33 @@ def p10_kamera() -> str:
                     f'<td>{I("more_vert", size=20, color="var(--text-3)")}</td></tr>')
     table = (f'<section class="card" style="flex:1;min-height:0;overflow:hidden"><div class="row" style="padding:12px 16px;gap:8px">'
              f'<span class="inp" style="width:240px">{I("search", size=18)}Cari kamera…</span>'
-             f'<span class="flt">Status: <b>Semua</b>{I("expand_more")}</span><span class="flt">Verifikasi: <b>Semua</b>{I("expand_more")}</span>'
+             f'<span class="flt">Status: <b>Semua</b>{I("expand_more")}</span><span class="flt">Kalibrasi: <b>Semua</b>{I("expand_more")}</span>'
              f'<span class="mut" style="margin-left:auto;font-size:12.5px">1920×1080 · 30 fps · RTSP</span></div>'
-             f'<table class="tbl"><thead><tr><th>Kamera</th><th>Status</th><th>Tinggi · sudut</th><th>Verifikasi posisi</th><th>Dipakai untuk</th><th></th></tr></thead>'
+             f'<table class="tbl"><thead><tr><th>Kamera</th><th>Status</th><th>Tinggi & Sudut Pasang</th><th>Kalibrasi</th><th>Dipakai di</th><th></th></tr></thead>'
              f'<tbody>{"".join(rows)}</tbody></table>'
              f'<div class="row mut" style="padding:12px 16px;font-size:12.5px;margin-top:auto;border-top:1px solid var(--hair)">Menampilkan 11 dari 19 kamera'
              f'<span style="margin-left:auto" class="row">{I("chevron_left", size=18)}1 / 2{I("chevron_right", size=18)}</span></div></section>')
     c4 = cams["Camera_0004"]
     c3 = cams["Camera_0003"]
-    detail = card("Verifikasi posisi · CAM 0004",
-                  f'{img("../img/calib_0004.jpg", "100%", 262)}'
-                  f'<div class="mut" style="font-size:12px;margin-top:8px" class="row">Silang = kaki orang di gambar · lingkaran = posisi menurut kalibrasi · garis = selisihnya</div>'
-                  f'<div class="row" style="gap:10px;margin-top:14px">{bd("Gagal", "red", "cancel")}<b style="font-size:14px">Meleset {num(c4["labels"]["floor_m_median"], 2)} m di lantai</b>'
-                  f'<span class="mut" style="font-size:12.5px">batas {num(crit["floor_m"], 2)} m</span></div>'
-                  f'<div class="sec" style="font-size:13px;margin-top:6px">Semua titik bergeser ke arah yang sama (bias {num(c4["labels"]["bias_px"], 1)} px): '
-                  f'tinggi atau sudut kamera yang tercatat ({num(c4["mount_height_m"], 2)} m · {num(c4["tilt_deg"], 0)}°) kemungkinan tidak sesuai pemasangan.</div>'
+    detail = card("Detail Kalibrasi · CAM 0004",
+                  f'<div style="position:relative">{img("../img/calib_0004.jpg", "100%", 262)}'
+                  f'<span style="position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--text-2)">{I("info", size=18)}</span></div>'
+                  f'<div class="row" style="gap:10px;margin-top:14px">{bd("Perlu Kalibrasi", "red", "cancel")}<b style="font-size:14px">Meleset {num(c4["labels"]["floor_m_median"], 2)} m di lantai</b>'
+                  f'<span class="mut" style="font-size:12.5px">standar ≤ {num(crit["floor_m"], 2)} m</span></div>'
+                  f'<div class="sec" style="font-size:13px;margin-top:6px">Kemungkinan tinggi/sudut kamera tidak sesuai data pemasangan.</div>'
                   f'<div class="row" style="gap:12px;margin-top:14px;padding:10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border)">'
-                  f'{img("../img/calib_0003.jpg", 128, 72)}<div style="font-size:12.5px"><div class="row" style="gap:6px">{bd("Lolos", "green", "check_circle")}<b>CAM 0003 sebagai pembanding</b></div>'
-                  f'<div class="mut" style="margin-top:4px">meleset {num(c3["labels"]["floor_m_median"], 2)} m · bias {num(c3["labels"]["bias_px"], 1)} px: kaki dan lingkaran bertemu</div></div></div>'
+                  f'{img("../img/calib_0003.jpg", 128, 72)}<div style="font-size:12.5px"><div class="row" style="gap:6px">{bd("OK", "green", "check_circle")}<b>Contoh kamera OK: CAM 0003</b></div>'
+                  f'<div class="mut" style="margin-top:4px">akurasi {num(c3["labels"]["floor_m_median"], 2)} m</div></div></div>'
                   f'<div class="sect" style="margin-top:12px">Langkah perbaikan</div>'
                   + "".join(f'<div class="row" style="gap:10px;padding:5px 0;font-size:13px"><b class="tn" style="width:22px;height:22px;border-radius:50%;background:#eff5ff;color:#1d4ed8;display:grid;place-items:center;font-size:12px">{k}</b>{x}</div>'
                             for k, x in enumerate(("Ukur ulang tinggi & sudut pemasangan", "Tandai 4 titik lantai yang jaraknya diketahui",
-                                                   "Jalankan verifikasi ulang (± 2 menit, otomatis)"), 1))
-                  + f'<div class="row" style="gap:8px;margin-top:14px"><span class="btn pri">{I("ads_click")}Mulai kalibrasi 4 titik</span>'
-                    f'<span class="btn">{I("visibility_off")}Keluarkan dari peta</span></div>',
-                  icon="straighten", right=poc(), style="flex:1")
-    body = (f'<div class="ph"><div><div class="row" style="gap:10px"><h1>Kamera & Kalibrasi</h1>{poc()}</div>'
-            f'<p>19 kamera · setiap kamera diuji otomatis: apakah posisi orang di gambar jatuh di tempat yang benar di peta</p></div>'
-            f'<div class="acts"><span class="btn">{I("refresh")}Verifikasi ulang semua</span><span class="btn pri">{I("add")}Tambah kamera (RTSP / ONVIF)</span></div></div>'
+                                                   "Jalankan cek ulang (± 2 menit, otomatis)"), 1))
+                  + f'<div class="row" style="gap:8px;margin-top:14px"><span class="btn pri">{I("ads_click")}Mulai Kalibrasi</span>'
+                    f'<span class="btn">{I("visibility_off")}Nonaktifkan dari Live Map</span></div>',
+                  icon="straighten", style="flex:1")
+    body = (f'<div class="ph"><div><div class="row" style="gap:10px"><h1>Kamera</h1></div>'
+            f'<p>19 kamera · akurasi posisi tiap kamera dicek otomatis</p></div>'
+            f'<div class="acts"><span class="btn">{I("refresh")}Cek Ulang Semua</span><span class="btn pri">{I("add")}Tambah kamera (RTSP / ONVIF)</span></div></div>'
             f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">{kpis}</div>'
             f'<div style="display:grid;grid-template-columns:1fr 600px;gap:16px;flex:1;min-height:0">{table}{detail}</div>')
     return app("kamera", body)
@@ -1368,14 +1368,14 @@ def p10_kamera() -> str:
 def p11_notif() -> str:
     chans = [("chat", "green", "WhatsApp Business", "Terhubung · nomor resmi perusahaan", True),
              ("mail", "blue", "Email", "Terhubung · 12 penerima", True),
-             ("notifications_active", "violet", "Push aplikasi", "28 perangkat terdaftar", True),
+             ("notifications_active", "violet", "Push Notification", "28 perangkat terdaftar", True),
              ("send", "cyan", "Telegram", "Belum diatur", False),
-             ("webhook", "slate", "Webhook / sirene", "2 endpoint · sirene dok", True),
-             ("sms", "amber", "SMS", "Add-on · cadangan bila internet putus", False)]
+             ("campaign", "slate", "Sirene & Lampu Lokal", "2 perangkat · sirene dok", True),
+             ("sms", "amber", "SMS Backup (add-on)", "aktif saat internet putus", False)]
     ch = "".join(f'<div class="row" style="gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px">'
                  f'<span class="it {t}">{I(ic, True, 19)}</span><div class="grow"><b style="font-size:13.5px">{a}</b>'
                  f'<div class="mut" style="font-size:12px">{b}</div></div>{tg(on)}</div>' for ic, t, a, b, on in chans)
-    channels = card("Saluran", f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">{ch}</div>', icon="hub")
+    channels = card("Channel", f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">{ch}</div>', icon="hub")
 
     def who(roles):
         return "".join(f'<span class="row" style="gap:6px;padding:3px 0;font-size:13px">{bd(r, tone)}{"".join(I(x, False, 17, "var(--text-3)") for x in via)}</span>'
@@ -1384,98 +1384,98 @@ def p11_notif() -> str:
             who([("Manajer Gudang", "blue", ["chat", "call"])]), who([("Kepala HSE", "violet", ["mail", "chat"])]), "Laporan harian"),
            ("medium", who([("Supervisor K3 shift", "green", ["notifications_active"])]), who([("Supervisor K3 shift", "green", ["chat"])]),
             who([("Manajer Gudang", "blue", ["chat"])]), "Laporan harian"),
-           ("low", who([("Operator CCTV", "amber", ["desktop_windows"])]), '<span class="mut">—</span>', '<span class="mut">—</span>', "Ringkasan per jam"),
-           ("info", '<span class="mut">tidak dikirim</span>', '<span class="mut">—</span>', '<span class="mut">—</span>', "Ringkasan shift")]
+           ("low", who([("Operator CCTV", "amber", ["desktop_windows"])]), '<span class="mut">—</span>', '<span class="mut">—</span>', "Laporan per jam"),
+           ("info", '<span class="mut">tidak dikirim</span>', '<span class="mut">—</span>', '<span class="mut">—</span>', "Laporan Akhir Shift")]
     rows = "".join(f'<tr><td>{sev(s)}</td><td>{a}</td><td>{b}</td><td>{c}</td><td class="sec">{d}</td></tr>' for s, a, b, c, d in mtx)
-    matrix = card("Matriks eskalasi", f'<table class="tbl"><thead><tr><th>Tingkat</th><th>Langsung</th><th>Belum ditanggapi 5 mnt</th>'
-                                      f'<th>Belum ditanggapi 15 mnt</th><th>Ringkasan</th></tr></thead><tbody>{rows}</tbody></table>',
-                  icon="trending_up", right='<span class="mut">berlaku untuk semua zona · bisa diatur per aturan</span>', cb_style="padding:10px 0 4px")
-    quiet = card("Ringkasan & jam tenang", "".join(
+    matrix = card("Matriks Eskalasi", f'<table class="tbl"><thead><tr><th>Severity</th><th>Level 1 (langsung)</th><th>Level 2 (&gt; 5 mnt)</th>'
+                                      f'<th>Level 3 (&gt; 15 mnt)</th><th>Laporan Rutin</th></tr></thead><tbody>{rows}</tbody></table>',
+                  icon="trending_up", right='<span class="mut">berlaku untuk semua zona · bisa diatur per rule</span>', cb_style="padding:10px 0 4px")
+    quiet = card("Laporan Rutin & Quiet Hours", "".join(
         f'<div class="row" style="gap:12px;padding:10px 0;border-bottom:1px solid var(--hair)">{I(ic, False, 20, "var(--text-3)")}<div class="grow"><b style="font-size:13.5px">{a}</b>'
         f'<div class="mut" style="font-size:12.5px">{b}</div></div>{tg(on)}</div>'
-        for ic, a, b, on in (("summarize", "Ringkasan akhir shift", "15:05 · 23:05 · 07:05 → Manajer Gudang (WhatsApp + PDF)", True),
-                             ("event_note", "Ringkasan mingguan", "Senin 08:00 → Direksi (email)", True),
-                             ("bedtime", "Jam tenang untuk Rendah & Info", "22:00–06:00 · Tinggi & Sedang tetap dikirim", True),
-                             ("group_off", "Jangan kirim ke pengguna yang sedang cuti", "mengikuti jadwal shift dari HRIS", False))),
+        for ic, a, b, on in (("summarize", "Laporan Akhir Shift", "15:05 · 23:05 · 07:05 → Manajer Gudang (WhatsApp + PDF)", True),
+                             ("event_note", "Laporan Mingguan", "Senin 08:00 → Direksi (email)", True),
+                             ("bedtime", "Quiet Hours (Low & Info)", "22:00–06:00 · High & Medium tetap dikirim", True),
+                             ("group_off", "Jangan kirim ke user yang sedang cuti", "mengikuti jadwal shift dari HRIS", False))),
         icon="tune", cb_style="padding-top:2px")
     bubble = (f'<div style="background:#eef2f6;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px">'
               f'<div class="row" style="gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border)"><span class="logo" style="width:36px;height:36px">{I("warehouse", True, 20)}</span>'
               f'<div><b style="font-size:14px">Live Ops · Notifikasi</b><div class="mut" style="font-size:12px">akun bisnis terverifikasi</div></div></div>'
               f'<div style="background:#fff;border-radius:12px;padding:8px;box-shadow:0 1px 1px rgba(0,0,0,.06);max-width:330px">'
               f'{img(snap(ev1(0)), "100%", 176)}<div style="padding:8px 4px 2px;font-size:13.5px;line-height:1.5">'
-              f'<b style="color:#b42318">⚠ TINGGI · Nyaris tertabrak forklift</b><br>Gudang Simulasi A · CAM 0001 Area konveyor barat<br>'
-              f'P14 & forklift F12 · 10:41:58<br><span class="mut">Balas 1 = saya tangani · 2 = alarm palsu</span>'
+              f'<b style="color:#b42318">⚠ HIGH · Near Miss</b><br>Gudang Simulasi A · CAM 0001 Area konveyor barat<br>'
+              f'P14 & forklift F12 · 10:41:58<br><span class="mut">Balas 1 = Ambil Alih · 2 = False Alarm</span>'
               f'<div class="mut tn" style="text-align:right;font-size:11px">10:41 ✓✓</div></div></div>'
               f'<div class="row" style="gap:8px">' + "".join(f'<span style="flex:1;text-align:center;background:#fff;border-radius:10px;padding:9px 0;color:var(--brand);font-weight:600;font-size:13px">{x}</span>'
-                                                         for x in ("Saya tangani", "Alarm palsu", "Lihat bukti")) + '</div>'
+                                                         for x in ("Ambil Alih", "False Alarm", "Lihat bukti")) + '</div>'
               f'<div style="align-self:flex-end;background:#dbe8fe;border-radius:12px;padding:8px 12px;font-size:13.5px">1<div class="mut tn" style="font-size:11px;text-align:right">10:42 ✓✓</div></div>'
-              f'<div style="background:#fff;border-radius:12px;padding:8px 12px;font-size:13.5px;max-width:300px">Tercatat: INS-0142 ditangani Budi Santoso. SLA tanggap terpenuhi (33 dtk).'
+              f'<div style="background:#fff;border-radius:12px;padding:8px 12px;font-size:13.5px;max-width:300px">INS-0142 diambil alih Budi Santoso. Response SLA tercapai (33 dtk).'
               f'<div class="mut tn" style="font-size:11px;text-align:right">10:42</div></div></div>')
-    preview = card("Pratinjau pesan", bubble, icon="preview", sub="WhatsApp · tingkat Tinggi")
-    log = card("Riwayat pengiriman", "".join(
+    preview = card("Preview Pesan", bubble, icon="preview", sub="WhatsApp · severity High")
+    log = card("Log Notifikasi", "".join(
         f'<div class="row" style="gap:10px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--hair)"><span class="tn mut" style="width:62px">{t}</span>'
         f'{I(ic, False, 18, "var(--text-3)")}<span class="grow ell">{a}</span>{bd(b, tone)}</div>'
         for t, ic, a, b, tone in (("10:41:59", "chat", "WhatsApp → Budi Santoso", "dibaca", "green"),
                                   ("10:41:59", "notifications_active", "Push → 3 perangkat", "terkirim", "green"),
-                                  ("10:41:59", "desktop_windows", "Sorotan → ruang kontrol", "tampil", "green"),
+                                  ("10:41:59", "desktop_windows", "Auto Pop-up → Control Room", "tampil", "green"),
                                   ("10:38:21", "notifications_active", "Push → Agus Prasetyo", "terkirim", "green"))),
         icon="receipt_long", cb_style="padding-top:2px", style="flex:1")
-    body = (f'<div class="ph"><div><h1>Notifikasi & Eskalasi</h1><p>Siapa diberi tahu, lewat saluran apa, dan kapan dinaikkan bila belum ditanggapi</p></div>'
-            f'<div class="acts"><span class="btn">{I("send")}Kirim pesan uji</span><span class="btn pri">{I("check")}Simpan</span></div></div>'
+    body = (f'<div class="ph"><div><h1>Notifikasi & Eskalasi</h1><p>Siapa diberi tahu, lewat channel apa, dan kapan dieskalasi bila belum direspons</p></div>'
+            f'<div class="acts"><span class="btn">{I("send")}Test Notifikasi</span><span class="btn pri">{I("check")}Simpan</span></div></div>'
             f'<div style="display:grid;grid-template-columns:1fr 450px;gap:16px;flex:1;min-height:0">'
             f'<div class="col" style="gap:16px">{channels}{matrix}{quiet}</div><div class="col" style="gap:16px">{preview}{log}</div></div>')
     return app("notif", body, wm=WM_POC)
 
 
 def p12_pengguna() -> str:
-    users = [("Rina Hartono", "Admin", "blue", "Semua lokasi", True, "aktif sekarang"),
-             ("Hendra Wijaya", "Admin", "blue", "Semua lokasi", True, "kemarin"),
+    users = [("Rina Hartono", "Admin", "blue", "Semua site", True, "aktif sekarang"),
+             ("Hendra Wijaya", "Admin", "blue", "Semua site", True, "kemarin"),
              ("Budi Santoso", "Supervisor K3", "green", "Gudang Simulasi A", True, "2 mnt lalu"),
              ("Agus Prasetyo", "Supervisor K3", "green", "Gudang Simulasi A", True, "5 mnt lalu"),
              ("Fajar Nugroho", "Supervisor K3", "green", "DC Surabaya", True, "1 jam lalu"),
              ("Siti Rahma", "Operator CCTV", "amber", "Gudang Simulasi A", True, "aktif sekarang"),
              ("Dimas Saputra", "Operator CCTV", "amber", "Gudang Simulasi A", True, "1 jam lalu"),
              ("Yuni Kartika", "Operator CCTV", "amber", "DC Cikarang", None, "undangan terkirim"),
-             ("Maya Putri", "Viewer / Manajemen", "slate", "Semua lokasi", True, "3 hari lalu"),
-             ("Andi Kurniawan", "Viewer / Manajemen", "slate", "DC Cikarang", True, "1 minggu lalu")]
+             ("Maya Putri", "Viewer (Manajemen)", "slate", "Semua site", True, "3 hari lalu"),
+             ("Andi Kurniawan", "Viewer (Manajemen)", "slate", "DC Cikarang", True, "1 minggu lalu")]
     rows = "".join(
         f'<tr><td><span class="row" style="gap:10px">{avatar(n, 32)}<span><b style="font-size:13.5px">{n}</b>'
         f'<div class="mut" style="font-size:12px">{n.split()[0].lower()}.{n.split()[1][0].lower()}@contohlogistik.id</div></span></span></td>'
         f'<td>{bd(r, t)}</td><td class="sec">{loc}</td>'
-        f'<td>{bd("2FA aktif", "green", "verified_user") if fa else bd("menunggu", "slate", "schedule")}</td>'
+        f'<td>{bd("2FA aktif", "green", "verified_user") if fa else bd("Pending", "slate", "schedule")}</td>'
         f'<td class="sec">{last}</td><td>{I("more_vert", size=20, color="var(--text-3)")}</td></tr>'
         for n, r, t, loc, fa, last in users)
-    tabs = ('<div class="tabs"><span class="on">Pengguna <span class="n">28</span></span><span>Peran & izin <span class="n">4</span></span>'
-            '<span>Undangan <span class="n">2</span></span><span>Log audit</span></div>')
+    tabs = ('<div class="tabs"><span class="on">User <span class="n">28</span></span><span>Role & Permission <span class="n">4</span></span>'
+            '<span>Undangan <span class="n">2</span></span><span>Audit Log</span></div>')
     table = (f'<section class="card" style="flex:1">{tabs}<div class="row" style="padding:12px 18px;gap:8px">'
              f'<span class="inp" style="width:280px">{I("search", size=18)}Cari nama atau email…</span>'
-             f'<span class="flt">Peran: <b>Semua</b>{I("expand_more")}</span><span class="flt">Lokasi: <b>Semua</b>{I("expand_more")}</span></div>'
-             f'<table class="tbl"><thead><tr><th>Pengguna</th><th>Peran</th><th>Akses lokasi</th><th>Keamanan</th><th>Terakhir aktif</th><th></th></tr></thead>'
+             f'<span class="flt">Role: <b>Semua</b>{I("expand_more")}</span><span class="flt">Site: <b>Semua</b>{I("expand_more")}</span></div>'
+             f'<table class="tbl"><thead><tr><th>User</th><th>Role</th><th>Akses Site</th><th>Keamanan</th><th>Terakhir aktif</th><th></th></tr></thead>'
              f'<tbody>{rows}</tbody></table></section>')
     roles = "".join(f'<div class="row" style="gap:12px;padding:10px 0;border-bottom:1px solid var(--hair)"><span class="it {r[2]}" style="width:32px;height:32px">{I(r[0], True, 18)}</span>'
                     f'<div class="grow"><b style="font-size:13.5px">{r[1]}</b><div class="mut" style="font-size:12px">{d}</div></div><b class="tn">{c}</b></div>'
-                    for r, d, c in ((ROLES[1], "semua menu, pengguna, kamera, aturan, tagihan", 2),
-                                    (ROLES[2], "insiden, laporan, usul aturan · per lokasi", 6),
-                                    (ROLES[3], "live, konfirmasi & buat insiden · per lokasi", 14),
-                                    (ROLES[4], "dashboard & laporan, hanya lihat", 6)))
-    rolec = card("Peran di organisasi ini", roles + f'<div class="mut" style="font-size:12px;margin-top:10px">{I("lock", True, 15)} Super Admin ada di sisi vendor dan tidak termasuk pengguna Anda.</div>',
+                    for r, d, c in ((ROLES[1], "semua menu, user, kamera, rule, tagihan", 2),
+                                    (ROLES[2], "insiden, laporan, ajukan rule · per site", 6),
+                                    (ROLES[3], "live, konfirmasi & buat insiden · per site", 14),
+                                    (ROLES[4], "read-only dashboard & laporan", 6)))
+    rolec = card("Role di Organisasi Ini", roles + f'<div class="mut" style="font-size:12px;margin-top:10px">{I("lock", True, 15)} Akun support vendor tidak dihitung sebagai user Anda.</div>',
                  icon="badge", right=f'<span class="lnk">Kelola {I("chevron_right", size=16)}</span>', cb_style="padding-top:4px")
     sec = card("Keamanan", "".join(f'<div class="row" style="gap:12px;padding:9px 0;border-bottom:1px solid var(--hair)">{I(ic, False, 20, "var(--text-3)")}'
                                    f'<div class="grow"><b style="font-size:13.5px">{a}</b><div class="mut" style="font-size:12px">{b}</div></div>{tg(on)}</div>'
-                                   for ic, a, b, on in (("key", "Masuk dengan SSO", "Google Workspace · Microsoft Entra ID", True),
+                                   for ic, a, b, on in (("key", "SSO Login", "Google Workspace · Microsoft Entra ID", True),
                                                         ("verified_user", "Wajib 2FA", "untuk Admin & Supervisor", True),
-                                                        ("timer", "Keluar otomatis", "setelah 30 menit tidak aktif", True))),
+                                                        ("timer", "Auto-Logout", "setelah 30 menit tidak aktif", True))),
                icon="security", cb_style="padding-top:2px")
-    audit = card("Log audit terbaru", "".join(
+    audit = card("Audit Log Terbaru", "".join(
         f'<div class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--hair);align-items:flex-start;font-size:13px">'
         f'<span class="tn mut" style="width:58px;flex:none">{t}</span><span class="grow">{x}</span></div>'
-        for t, x in (("10:42", "<b>Budi Santoso</b> mengubah INS-0142 → Ditangani"),
-                     ("09:12", "<b>Rina Hartono</b> mengubah aturan “Forklift ngebut” 6 → 5 km/j"),
-                     ("07:02", "<b>Sistem</b>: CAM 0004 gagal verifikasi posisi"),
-                     ("Kemarin", f'<span style="color:#5b21b6">{I("lock", True, 15)} <b>Dukungan platform</b> masuk sebagai tenant selama 30 mnt, atas izin Rina Hartono</span>'))),
+        for t, x in (("10:42", "<b>Budi Santoso</b> mengubah INS-0142 → In Progress"),
+                     ("09:12", "<b>Rina Hartono</b> mengubah rule Overspeed 6 → 5 km/jam"),
+                     ("07:02", "<b>Sistem</b>: CAM 0004 perlu kalibrasi"),
+                     ("Kemarin", f'<span style="color:#5b21b6">{I("lock", True, 15)} <b>Tim support vendor</b> mengakses akun selama 30 mnt (disetujui Rina Hartono)</span>'))),
         icon="history", cb_style="padding-top:2px", style="flex:1")
-    body = (f'<div class="ph"><div><h1>Pengguna & Peran</h1><p>28 pengguna · 4 peran di organisasi · SSO & 2FA aktif</p></div>'
-            f'<div class="acts"><span class="btn">{I("badge")}Kelola peran</span><span class="btn pri">{I("person_add")}Undang pengguna</span></div></div>'
+    body = (f'<div class="ph"><div><h1>User & Role</h1><p>28 user · 4 role</p></div>'
+            f'<div class="acts"><span class="btn">{I("badge")}Kelola Role</span><span class="btn pri">{I("person_add")}Undang User</span></div></div>'
             f'<div style="display:grid;grid-template-columns:1fr 520px;gap:16px;flex:1;min-height:0">{table}'
             f'<div class="col" style="gap:16px">{rolec}{sec}{audit}</div></div>')
     return app("pengguna", body, wm=WM)
@@ -1578,63 +1578,63 @@ def p16_keselamatan() -> str:
 
 def p17_operasional() -> str:
     kp = "".join(kpi(*k) for k in (
-        ("groups", "cyan", "Orang di lantai", "31", "puncak 52 · 09:15"),
-        ("forklift", "amber", "Forklift bergerak", '3<small>/ 5</small>', "utilisasi 62%"),
+        ("groups", "cyan", "Headcount", "31", "peak 52 · 09:15"),
+        ("forklift", "amber", "Forklift Aktif", '3<small>/ 5</small>', "utilisasi 62%"),
         ("route", "blue", "Jarak tempuh forklift", '18,4<small>km</small>', "shift ini"),
-        ("swap_horiz", "violet", "Melintasi garis", "1.476", "A 817 · B 462 · C 197"),
-        ("hourglass_bottom", "slate", "Diam di staging", '4<small>mnt</small>', "rata-rata per orang"),
-        ("pallet", "amber", "Pallet truck aktif", '2<small>/ 3</small>', "1 parkir 40 mnt")))
+        ("swap_horiz", "violet", "Line Crossing", "1.476", "A 817 · B 462 · C 197"),
+        ("hourglass_bottom", "slate", "Dwell Time Staging", '4<small>mnt</small>', "rata-rata per orang"),
+        ("pallet", "amber", "Pallet Truck Aktif", '2<small>/ 3</small>', "1 idle 40 mnt")))
     t = [f"{h:02d}:00" for h in range(7, 15)]
     lbl = [f"{7 + i // 4:02d}:{(i % 4) * 15:02d}" for i in range(29)]
     today = [24, 28, 31, 33, 36, 39, 41, 44, 47, 52, 49, 46, 41, 37, 31] + [None] * 14
     yday = [22, 25, 29, 31, 34, 37, 40, 42, 45, 47, 46, 44, 41, 39, 37, 36, 38, 40, 42, 43, 41, 39, 37, 35, 33, 31, 29, 27, 25]
-    ppl = card("Orang di lantai", lines([("Hari ini", today, "var(--s1)"), ("Kemarin", yday, "var(--text-3)", True)], lbl, 900, 318,
+    ppl = card("Headcount · Hari Ini vs Kemarin", lines([("Hari Ini", today, "var(--s1)"), ("Kemarin", yday, "var(--text-3)", True)], lbl, 900, 318,
                                         hi=60, ticks=3, every=4, area=True, tip=(9, 14, 22, "09:15")),
-               icon="show_chart", right=legend([("Hari ini", "var(--s1)", "swl"), ("Kemarin", "var(--text-3)", "swd")]))
-    util = card("Utilisasi per forklift · shift ini", hbars([("F12", 74), ("F13", 69), ("F10", 61), ("F23", 58), ("F54", 47), ("F56", 33)],
+               icon="show_chart", right=legend([("Hari Ini", "var(--s1)", "swl"), ("Kemarin", "var(--text-3)", "swd")]))
+    util = card("Utilisasi per Forklift · shift ini", hbars([("F12", 74), ("F13", 69), ("F10", 61), ("F23", 58), ("F54", 47), ("F56", 33)],
                                                           vmax=100, fmt=lambda v: f"{v}%", label_w=60)
-                + '<div class="mut" style="font-size:12px;margin-top:8px">Utilisasi = waktu bergerak ÷ waktu terlihat kamera. F56 lebih banyak diam: kandidat dipindah ke shift siang.</div>',
+                + '<div class="mut" style="font-size:12px;margin-top:8px">Utilisasi = jam operasi ÷ jam shift. F56 underutilized, rekomendasi: realokasi ke shift siang.</div>',
                 icon="forklift", cb_style="padding-top:10px")
-    flow = card("Arus melewati garis hitung", vbars([("Masuk", [412, 233, 96], "var(--s1)"), ("Keluar", [405, 229, 101], "var(--s2)")],
-                                                    ["A · Lintasan timur", "B · Area kerja", "C · Penyeberangan"], 600, 290, ticks=4),
+    flow = card("Traffic Line Crossing (Masuk/Keluar)", vbars([("Masuk", [412, 233, 96], "var(--s1)"), ("Keluar", [405, 229, 101], "var(--s2)")],
+                                                    [LINE_LABEL["A"], LINE_LABEL["B"], LINE_LABEL["C"]], 600, 290, ticks=4),
                 icon="swap_horiz", right=legend([("Masuk", "var(--s1)"), ("Keluar", "var(--s2)")]))
-    dens = card("Kepadatan per zona", hbars([("Area kerja timur", 7.4), ("Area utara", 4.1), ("Staging A", 2.6), ("Area selatan", 1.9),
+    dens = card("Occupancy per Zona", hbars([("Area kerja timur", 7.4), ("Area utara", 4.1), ("Staging A", 2.6), ("Area selatan", 1.9),
                                             ("Jalur forklift tengah", 0.4)], fmt=lambda v: num(v, 1), label_w=150)
-                + '<div class="mut" style="font-size:12px;margin-top:8px">rata-rata orang di zona selama shift</div>',
+                + '<div class="mut" style="font-size:12px;margin-top:8px">rata-rata orang per shift</div>',
                 icon="dashboard_customize", cb_style="padding-top:10px")
-    mp = card("Posisi langsung", f'<div style="border-radius:10px;overflow:hidden;height:290px;background:#0a0e13">'
+    mp = card("Live Map", f'<div style="border-radius:10px;overflow:hidden;height:290px;background:#0a0e13">'
                                  f'<img src="../img/plan_live_24.png" style="width:900px;margin:-320px 0 0 -330px;display:block"></div>',
               icon="map", right='<span class="mut">15 kamera</span>')
     body = (f'<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">{kp}</div>'
             f'<div style="display:grid;grid-template-columns:950px 1fr;gap:12px">{ppl}{util}</div>'
             f'<div style="display:grid;grid-template-columns:640px 1fr 1fr;gap:12px;flex:1;min-height:0">{flow}{dens}{mp}</div>')
-    return dash(4, ("Gudang Simulasi A", "Analitik operasional"), body)
+    return dash(4, ("Gudang Simulasi A", "Operations Analytics"), body)
 
 
 def p18_multi() -> str:
-    sites = [("Gudang Simulasi A", "Simulasi · PoC", 19, 82, 3, 86, 7, "1 tinggi", "amber"),
+    sites = [("Gudang Simulasi A", "Simulasi · PoC", 19, 82, 3, 86, 7, "1 High", "amber"),
              ("DC Cikarang", "Jawa Barat", 24, 88, 1, 92, 3, None, "green"),
-             ("DC Surabaya", "Jawa Timur", 18, 71, 2, 79, 9, "1 tinggi", "red"),
+             ("DC Surabaya", "Jawa Timur", 18, 71, 2, 79, 9, "1 High", "red"),
              ("Cold Storage Bekasi", "Jawa Barat", 12, 90, 0, 95, 1, None, "green"),
              ("DC Medan", "Sumatera Utara", 13, 84, 1, 88, 4, None, "green")]
     cards_ = "".join(
         f'<section class="card" style="padding:16px 18px;gap:10px;{"box-shadow:inset 0 0 0 1px #ef4444" if tone == "red" else ""}">'
         f'<div class="row"><span class="it {"red" if tone == "red" else "blue"}">{I("warehouse", True, 19)}</span><div class="grow"><b style="font-size:15px">{n}</b>'
         f'<div class="mut" style="font-size:12px">{reg} · {c} kamera</div></div></div>'
-        f'<div class="row" style="align-items:baseline;gap:8px"><b class="tn" style="font-size:34px">{s}</b><span class="mut">skor keselamatan</span></div>'
+        f'<div class="row" style="align-items:baseline;gap:8px"><b class="tn" style="font-size:34px">{s}</b><span class="mut">Safety Score</span></div>'
         f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px" class="sec">'
-        f'<div><b class="tn" style="font-size:16px;color:var(--text);display:block">{nm}</b>near miss</div>'
+        f'<div><b class="tn" style="font-size:16px;color:var(--text);display:block">{nm}</b>Near Miss</div>'
         f'<div><b class="tn" style="font-size:16px;color:var(--text);display:block">{apd}%</b>APD</div>'
-        f'<div><b class="tn" style="font-size:16px;color:var(--text);display:block">{op}</b>terbuka</div></div>'
-        f'<div>{bd(hi, "red", "error") if hi else bd("tidak ada insiden tinggi", "green", "check_circle")}</div></section>'
+        f'<div><b class="tn" style="font-size:16px;color:var(--text);display:block">{op}</b>Open</div></div>'
+        f'<div>{bd(hi, "red", "error") if hi else bd("Tidak ada High", "green", "check_circle")}</div></section>'
         for n, reg, c, s, nm, apd, op, hi, tone in sites)
     kp = "".join(kpi(*k) for k in (
-        ("apartment", "blue", "Lokasi", "5", "86 kamera · 79 dipakai di peta"),
-        ("warning", "red", "Near miss hari ini", "7", f'{up("22%", True, "down")} dari rata-rata'),
-        ("engineering", "amber", "Kepatuhan APD", "88%", "rata-rata 5 lokasi"),
-        ("error", "red", "Insiden tinggi terbuka", "2", "Gudang Simulasi A · DC Surabaya"),
-        ("timer", "green", "Waktu tanggap median", "4:10", "menit · semua lokasi")))
-    wk = [f"M{w}" for w in range(29, 41)]
+        ("apartment", "blue", "Site", "5", "86 kamera · 79 terkalibrasi"),
+        ("warning", "red", "Near Miss Hari Ini", "7", f'{up("22%", True, "down")} vs rata-rata'),
+        ("engineering", "amber", "Kepatuhan APD", "88%", "rata-rata 5 site"),
+        ("error", "red", "Open High Incidents", "2", "Gudang Simulasi A · DC Surabaya"),
+        ("timer", "green", "Response Time (median)", "4:10", "menit · semua site")))
+    wk = [f"W{w}" for w in range(29, 41)]
     rnd = random.Random(5)
     base = {"Gudang Simulasi A": 72, "DC Cikarang": 80, "DC Surabaya": 74, "Cold Storage Bekasi": 85, "DC Medan": 77}
     end = {n: s for n, _, _, s, *_ in sites}
@@ -1643,24 +1643,24 @@ def p18_multi() -> str:
     for k, (n, *_) in enumerate(sites):
         vals = [round(base[n] + (end[n] - base[n]) * i / 11 + rnd.uniform(-2.5, 2.5)) for i in range(11)] + [end[n]]
         series.append((n, vals, cols[k]))
-    trend = card("Skor keselamatan 12 minggu", lines(series, wk, 1060, 462, lo=60, hi=100, ticks=4, every=1),
+    trend = card("Safety Score 12 Minggu", lines(series, wk, 1060, 462, lo=60, hi=100, ticks=4, every=1),
                  icon="show_chart", right=legend([(n, c, "swl") for n, _, c in series]))
     rank = sorted(sites, key=lambda s: -s[3])
     rt = "".join(f'<tr><td class="tn mut">{k}</td><td><b>{s[0]}</b></td><td class="tn" style="font-weight:600">{s[3]}</td>'
                  f'<td class="tn">{s[4]}</td><td class="tn">{s[5]}%</td><td class="tn">{s[6]}</td></tr>' for k, s in enumerate(rank, 1))
-    ranking = card("Peringkat lokasi", f'<table class="tbl"><thead><tr><th>#</th><th>Lokasi</th><th>Skor</th><th>Near miss</th><th>APD</th><th>Terbuka</th></tr></thead>'
+    ranking = card("Ranking Site", f'<table class="tbl"><thead><tr><th>#</th><th>Site</th><th>Safety Score</th><th>Near Miss</th><th>APD</th><th>Open</th></tr></thead>'
                                        f'<tbody>{rt}</tbody></table>', icon="leaderboard", cb_style="padding:10px 0 4px")
     watch = card("Perlu perhatian HQ", "".join(
         f'<div class="ev"><span class="it {t}" style="width:30px;height:30px">{I(ic, True, 17)}</span><div class="grow"><div class="t1" style="font-size:13px">{a}</div>'
         f'<div class="t2">{b}</div></div><span class="tn mut" style="font-size:12px">{c}</span></div>'
-        for ic, t, a, b, c in (("warning", "red", "Gudang Simulasi A · nyaris tertabrak forklift", "INS-0142 · ditangani Budi S. · CAPA 1/3", "10:41"),
-                               ("speed", "red", "DC Surabaya · forklift ngebut di dok", "belum ditanggapi 6 mnt · eskalasi ke Manajer", "10:36"),
-                               ("memory", "amber", "DC Surabaya · edge box offline 14 mnt", "16 kamera tanpa analitik · tiket dukungan dibuat", "10:28"))),
+        for ic, t, a, b, c in (("warning", "red", "Gudang Simulasi A · Near Miss", "INS-0142 · In Progress (Budi S.) · CAPA 1/3", "10:41"),
+                               ("speed", "red", "DC Surabaya · Overspeed di Dok", "belum direspons 6 mnt · eskalasi ke Manajer", "10:36"),
+                               ("memory", "amber", "DC Surabaya · AI Box offline 14 mnt", "analitik 16 kamera terhenti · tiket support dibuat", "10:28"))),
         icon="priority_high", cb_style="padding-top:2px", style="flex:1")
     body = (f'<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">{kp}</div>'
             f'<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">{cards_}</div>'
             f'<div style="display:grid;grid-template-columns:1110px 1fr;gap:12px;flex:1;min-height:0">{trend}<div class="col" style="gap:12px">{ranking}{watch}</div></div>')
-    return dash(5, ("PT Contoh Logistik", "Semua lokasi"), body, wm=WM)
+    return dash(5, ("PT Contoh Logistik", "Semua Site"), body, wm=WM)
 
 
 def p19_tenant() -> str:
@@ -1717,14 +1717,14 @@ def p19_tenant() -> str:
 
 
 def p20_edge() -> str:
-    kp = (kpi("memory", "green", "Edge box online", '59<small>/ 61</small>', "2 offline · tiket otomatis dibuat") +
-          kpi("bolt", "blue", "Latensi alert p95", '1,8<small>dtk</small>', "kejadian → notifikasi") +
+    kp = (kpi("memory", "green", "AI Box Online", '59<small>/ 61</small>', "2 offline · tiket otomatis dibuat") +
+          kpi("bolt", "blue", "Alert Latency (p95)", '1,8<small>dtk</small>', "event → notifikasi") +
           kpi("monitor_heart", "green", "Uptime platform", "99,95%", "30 hari terakhir") +
-          kpi("model_training", "violet", "Model terbaru", "v2.3", "rilis bertahap · 40% lokasi"))
+          kpi("model_training", "violet", "Latest Model", "v2.3", "staged rollout · 40% site"))
     edges = [("EDGE-SIMA-01", "PT Contoh Logistik", "Gudang Simulasi A", 16, 72, 61, "v2.3", "3 dtk", ("Online", "#079455")),
              ("EDGE-CKR-01", "PT Contoh Logistik", "DC Cikarang", 16, 64, 58, "v2.2", "4 dtk", ("Online", "#079455")),
              ("EDGE-SBY-01", "PT Contoh Logistik", "DC Surabaya", 16, 0, 0, "v2.2", "14 mnt", ("Offline", "#dc2626")),
-             ("EDGE-MFG-03", "PT Contoh Manufaktur", "Plant Karawang", 16, 55, 57, "v2.2 → v2.3", "1 dtk", ("Memperbarui 62%", "#2563eb")),
+             ("EDGE-MFG-03", "PT Contoh Manufaktur", "Plant Karawang", 16, 55, 57, "v2.2 → v2.3", "1 dtk", ("Updating 62%", "#2563eb")),
              ("EDGE-RDG-01", "PT Contoh Rantai Dingin", "Cold Storage Bekasi", 12, 47, 41, "v2.3", "3 dtk", ("Online", "#079455")),
              ("EDGE-RTL-04", "PT Contoh Ritel", "DC Semarang", 16, 81, 69, "v2.2", "5 dtk", ("Online", "#079455"))]
     rows = "".join(
@@ -1732,40 +1732,40 @@ def p20_edge() -> str:
         f'<td class="tn">{c}</td><td style="width:130px"><div class="tn" style="font-size:12.5px">{g}%</div><div class="prog" style="margin-top:5px"><i style="width:{g}%;background:{"#d97706" if g > 80 else "var(--s1)"}"></i></div></td>'
         f'<td class="tn sec">{f"{tmp}°C" if tmp else "—"}</td><td>{bd(v, "violet" if "v2.3" in v else "slate")}</td><td class="tn sec">{hb}</td><td>{status(st[0], st[1])}</td></tr>'
         for e, t, loc, c, g, tmp, v, hb, st in edges)
-    table = card("Perangkat edge", f'<table class="tbl"><thead><tr><th>Perangkat</th><th>Tenant · lokasi</th><th>Kamera</th><th>Beban GPU</th><th>Suhu</th>'
-                                   f'<th>Model</th><th>Detak terakhir</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table>',
+    table = card("AI Box", f'<table class="tbl"><thead><tr><th>AI Box</th><th>Customer · site</th><th>Kamera</th><th>GPU Load</th><th>Temp</th>'
+                                   f'<th>Model</th><th>Last Heartbeat</th><th>Status</th></tr></thead><tbody>{rows}</tbody></table>',
                  icon="memory", right=f'<span class="flt">Status: <b>Semua</b>{I("expand_more")}</span>', cb_style="padding:10px 0 4px")
     lat = [1.2, 1.3, 1.2, 1.1, 1.2, 1.4, 1.6, 1.9, 1.7, 1.5, 1.6, 1.8, 1.7, 1.5, 1.4, 1.6, 1.7, 1.5, 1.3, 1.2, 1.2, 1.1, 1.2, 1.3]
-    health = card("Latensi alert p95 · 24 jam", lines([("p95", lat, "var(--s7)")], [f"{h:02d}" for h in range(24)], 900, 170, lo=0, hi=3, ticks=3,
+    health = card("Alert Latency (p95) · 24 jam", lines([("p95", lat, "var(--s7)")], [f"{h:02d}" for h in range(24)], 900, 170, lo=0, hi=3, ticks=3,
                                                        every=3, ref=("batas 3 dtk", 3), fmt=lambda v: f"{num(v, 0)} dtk"),
-                  icon="bolt", sub="dari kejadian di kamera sampai notifikasi terkirim")
+                  icon="bolt", sub="dari event di kamera sampai notifikasi terkirim")
     models = (f'<div style="padding:14px;border:1px solid var(--border);border-radius:12px">'
               f'<div class="row" style="gap:10px"><span class="it violet">{I("person_search", True, 19)}</span><div class="grow"><b>Deteksi orang & kendaraan</b>'
-              f'<div class="mut" style="font-size:12px">detektor orang umum + detektor kendaraan dilatih per lokasi</div></div>{bd("v2.3", "violet")}</div>'
+              f'<div class="mut" style="font-size:12px">detektor orang umum + detektor kendaraan dilatih per site</div></div>{bd("v2.3", "violet")}</div>'
               f'<div class="sect" style="margin-top:12px">Akurasi terukur di PoC · Gudang Simulasi A</div>'
-              f'<table class="tbl" style="font-size:13px"><thead><tr><th></th><th>v2.2 umum</th><th>v2.3 dilatih lokasi</th></tr></thead><tbody>'
-              f'<tr><td>Forklift ditemukan</td><td class="tn">16%</td><td class="tn"><b>46%</b> {up("30 poin")}</td></tr>'
-              f'<tr><td>Presisi forklift</td><td class="tn">55%</td><td class="tn"><b>77%</b> {up("22 poin")}</td></tr>'
-              f'<tr><td>Orang: titik yang benar</td><td class="tn">79%</td><td class="tn"><b>79%</b> · posisi 0,19 m</td></tr>'
-              f'<tr><td>Orang ditemukan (≥ 40 px)</td><td class="tn">46%</td><td class="tn"><b>46%</b> · detektor jadi batas</td></tr></tbody></table></div>'
+              f'<table class="tbl" style="font-size:13px"><thead><tr><th></th><th>v2.2 umum</th><th>v2.3 dilatih per site</th></tr></thead><tbody>'
+              f'<tr><td>Recall Forklift</td><td class="tn">16%</td><td class="tn"><b>46%</b> {up("30 poin")}</td></tr>'
+              f'<tr><td>Precision Forklift</td><td class="tn">55%</td><td class="tn"><b>77%</b> {up("22 poin")}</td></tr>'
+              f'<tr><td>Akurasi Posisi Orang</td><td class="tn">79%</td><td class="tn"><b>79%</b> · posisi 0,19 m</td></tr>'
+              f'<tr><td>Recall Orang (≥ 40 px)</td><td class="tn">46%</td><td class="tn"><b>46%</b> · detektor jadi batas</td></tr></tbody></table></div>'
               f'<div style="padding:14px;border:1px solid var(--border);border-radius:12px;margin-top:12px">'
               f'<div class="row" style="gap:10px"><span class="it amber">{I("engineering", True, 19)}</span><div class="grow"><b>APD helm & rompi</b>'
-              f'<div class="mut" style="font-size:12px">uji buta pada potongan gambar orang</div></div>{bd("v1.4", "violet")}</div>'
+              f'<div class="mut" style="font-size:12px">blind test pada potongan gambar orang</div></div>{bd("v1.4", "violet")}</div>'
               f'<div class="row" style="gap:24px;margin-top:10px;font-size:13px"><span>Helm <b class="tn">24 / 26</b> benar</span><span>Rompi <b class="tn">22 / 28</b> benar</span></div></div>'
-              f'<div class="sect" style="margin-top:16px">Rilis v2.3 bertahap</div>'
+              f'<div class="sect" style="margin-top:16px">Staged Rollout v2.3</div>'
               f'<div class="row" style="gap:0;margin-top:4px">'
               + "".join(f'<div class="grow col" style="gap:6px;align-items:center;font-size:12.5px"><span class="it {t}" style="width:30px;height:30px;border-radius:50%">{I(ic, True, 17)}</span>'
                         f'<b>{a}</b><span class="mut">{b}</span></div>' + ("" if k == 3 else '<div style="flex:0 0 40px;height:2px;background:var(--border);margin-bottom:34px"></div>')
-                        for k, (ic, t, a, b) in enumerate((("check", "green", "10%", "selesai"), ("sync", "blue", "40%", "berjalan · 24 lokasi"),
+                        for k, (ic, t, a, b) in enumerate((("check", "green", "10%", "selesai"), ("sync", "blue", "40%", "berjalan · 24 site"),
                                                            ("schedule", "slate", "100%", "12 Okt"), ("undo", "slate", "Rollback", "otomatis bila akurasi turun")))) +
               '</div>'
-              f'<div class="sect" style="margin-top:14px">Gerbang rilis</div>'
+              f'<div class="sect" style="margin-top:14px">Release Gate</div>'
               + "".join(f'<div class="row" style="gap:10px;padding:5px 0;font-size:13px">{I("check_circle", True, 18, "#079455")}{x}</div>'
-                        for x in ("Akurasi tidak turun di 5 lokasi acuan (rekaman berlabel)", "Latensi alert p95 ≤ 2 dtk di edge box terlemah",
-                                  "Alarm palsu tidak naik pada pilot 10%")))
+                        for x in ("Akurasi tidak turun di 5 site acuan (rekaman berlabel)", "Alert latency p95 ≤ 2 dtk di AI Box terlemah",
+                                  "False alarm tidak naik pada pilot 10%")))
     mc = card("Model AI", models, icon="model_training", right=f'<span class="lnk">Registri model {I("chevron_right", size=16)}</span>', style="flex:1")
-    body = (f'<div class="ph"><div><h1>Perangkat Edge & Model AI</h1><p>61 edge box di 61 lokasi · rilis model bertahap dengan rollback · akurasi dilaporkan per lokasi</p></div>'
-            f'<div class="acts"><span class="btn">{I("download")}Unduh image edge</span><span class="btn vio">{I("rocket_launch")}Rilis model baru</span></div></div>'
+    body = (f'<div class="ph"><div><h1>AI Box & Model</h1><p>61 AI Box di 61 site · staged rollout dengan rollback · akurasi dilaporkan per site</p></div>'
+            f'<div class="acts"><span class="btn">{I("download")}Download Edge Image</span><span class="btn vio">{I("rocket_launch")}Deploy Model</span></div></div>'
             f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">{kp}</div>'
             f'<div style="display:grid;grid-template-columns:1fr 600px;gap:16px;flex:1;min-height:0"><div class="col" style="gap:16px">{table}{health}</div>{mc}</div>')
     return superadmin("edge", body, wm="Mockup konsep · armada, latensi & tenant ilustrasi · akurasi model: hasil PoC")
@@ -1781,52 +1781,52 @@ def p21_mobile() -> str:
             f'<div style="margin:30px 14px 0;background:rgba(255,255,255,.14);border-radius:22px;padding:14px;backdrop-filter:blur(8px)">'
             f'<div class="row" style="gap:8px;font-size:12.5px;opacity:.85"><span class="logo" style="width:22px;height:22px;border-radius:6px">{I("warehouse", True, 14)}</span>'
             f'LIVE OPS<span style="margin-left:auto">sekarang</span></div>'
-            f'<b style="display:block;margin-top:8px;font-size:15px">⚠ Tinggi · Nyaris tertabrak forklift</b>'
+            f'<b style="display:block;margin-top:8px;font-size:15px">⚠ High · Near Miss</b>'
             f'<div style="font-size:14px;opacity:.9;margin-top:2px">CAM 0001 · Area konveyor barat · P14 & forklift F12</div>'
             f'{img(snap(ev1(0)), "100%", 170, "border-radius:12px;margin-top:10px")}</div>'
             f'<div style="margin:10px 14px 0;background:rgba(255,255,255,.1);border-radius:22px;padding:12px 14px;font-size:13.5px">'
             f'<div class="row" style="opacity:.8;font-size:12px">LIVE OPS<span style="margin-left:auto">4 mnt lalu</span></div>'
-            f'<b style="display:block;margin-top:4px">Sedang · Melawan arah di lorong satu arah</b><span style="opacity:.85">CAM 0003 · P72</span></div>')
+            f'<b style="display:block;margin-top:4px">Medium · Wrong Way · Lorong Satu Arah</b><span style="opacity:.85">CAM 0003 · P72</span></div>')
     inc = (f'<div class="row" style="padding:6px 18px 10px;gap:10px">{I("arrow_back_ios_new", False, 20)}<b style="font-size:16px">INS-0142</b>'
            f'<span style="margin-left:auto">{sev("high")}</span></div>'
            f'<div class="tile" style="height:196px;border-radius:0"><img src="../img/evidence_0001_before.jpg">'
            f'<span style="position:absolute;inset:0;display:grid;place-items:center">{I("play_circle", True, 52, "#fff")}</span></div>'
            f'<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;flex:1">'
-           f'<b style="font-size:18px">Nyaris tertabrak forklift</b>'
-           f'<div class="sec" style="font-size:13.5px">10:41:58 · Lintasan forklift<br>CAM 0001 · P14 & forklift F12 (4 km/j)</div>'
-           f'<div class="row" style="gap:8px">{cam("CAM 0001")}{status("Ditangani")}</div>'
+           f'<b style="font-size:18px">Near Miss</b>'
+           f'<div class="sec" style="font-size:13.5px">10:41:58 · Jalur forklift<br>CAM 0001 · P14 & forklift F12 (4 km/jam)</div>'
+           f'<div class="row" style="gap:8px">{cam("CAM 0001")}{status("In Progress")}</div>'
            f'<div style="background:#fff;border-radius:14px;padding:12px;font-size:13px;border:1px solid var(--border)"><div class="row" style="gap:8px">{avatar("Budi Santoso", 26)}'
            f'<b>Budi Santoso</b><span class="mut" style="margin-left:auto">10:44</span></div><div class="sec" style="margin-top:6px">Operator F12 sudah diingatkan, klakson di persimpangan.</div>'
            f'{img("../img/cam_0001.jpg", "100%", 110, "margin-top:8px;border-radius:10px")}</div>'
            f'<div class="row" style="gap:8px;margin-top:auto"><span class="btn" style="flex:1;justify-content:center">{I("photo_camera")}Foto</span>'
            f'<span class="btn" style="flex:1;justify-content:center">{I("mic")}Catatan</span></div>'
-           f'<span class="btn pri" style="justify-content:center;height:46px;font-size:15px">{I("check")}Selesaikan insiden</span></div>')
+           f'<span class="btn pri" style="justify-content:center;height:46px;font-size:15px">{I("check")}Selesaikan Insiden</span></div>')
     hrs = ["07", "08", "09", "10", "11", "12", "13", "14"]
-    summ = (f'<div style="padding:4px 18px 10px"><div class="mut" style="font-size:13px">Shift Pagi · 07:00–15:00</div><b style="font-size:21px">Ringkasan shift</b></div>'
+    summ = (f'<div style="padding:4px 18px 10px"><div class="mut" style="font-size:13px">Shift Pagi · 07:00–15:00</div><b style="font-size:21px">Shift Summary</b></div>'
             f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 18px">'
-            + "".join(f'<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px"><div class="mut" style="font-size:12px">{a}</div>'
+            + "".join(f'<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px"><div class="mut" style="font-size:11px;white-space:nowrap">{a}</div>'
                       f'<b class="tn" style="font-size:24px">{b}</b><div class="mut" style="font-size:11.5px">{c}</div></div>'
-                      for a, b, c in (("Insiden", "12", "3 masih terbuka"), ("Near miss", "3", "rata-rata 5"), ("Kepatuhan APD", "86%", "target 95%"),
-                                      ("Waktu tanggap", "3:40", "menit, median"))) + '</div>'
+                      for a, b, c in (("Insiden", "12", "3 Open"), ("Near Miss", "3", "rata-rata 5"), ("Kepatuhan APD", "86%", "target 95%"),
+                                      ("Response Time (median)", "3:40", "menit"))) + '</div>'
             f'<div style="margin:12px 18px 0;background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 12px 4px">'
             f'<div class="mut" style="font-size:12px;margin-bottom:4px">Insiden per jam</div>'
             + vbars([("Insiden", [1, 2, 3, 3, 1, 1, 1, 0], "var(--s1)")], hrs, 316, 120, ymax=4, ticks=2, L=24, B=22) + '</div>'
-            f'<div style="padding:12px 18px 0;font-size:13px"><b>Belum selesai (3)</b>'
+            f'<div style="padding:12px 18px 0;font-size:13px"><b>Open (3)</b>'
             + "".join(f'<div class="row" style="gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">{sev(s)}<span class="ell grow">{t}</span><span class="mut tn">{tm}</span></div>'
-                      for s, t, tm in (("high", "Nyaris tertabrak · CAPA", "10:41"), ("medium", "Melawan arah · P72", "10:38"), ("medium", "Tanpa rompi · P66", "10:24")))
-            + f'</div><span class="btn pri" style="margin:auto 18px 22px;justify-content:center;height:46px;font-size:15px">{I("draw")}Serah terima ke Shift Siang</span>')
+                      for s, t, tm in (("high", "Near Miss · CAPA pending", "10:41"), ("medium", "Wrong Way · P72", "10:38"), ("medium", "Tanpa APD · Rompi · P66", "10:24")))
+            + f'</div><span class="btn pri" style="margin:auto 18px 22px;justify-content:center;height:46px;font-size:15px">{I("draw")}Serah Terima ke Shift Siang</span>')
     nav = (f'<div class="row" style="justify-content:space-around;padding:10px 0 22px;border-top:1px solid var(--border);background:#fff;font-size:11px;color:var(--text-3)">'
            + "".join(f'<span class="col" style="align-items:center;gap:2px;{"color:var(--brand)" if on else ""}">{I(ic, on, 22)}{t}</span>'
-                     for ic, t, on in (("notifications", "Alert", False), ("videocam", "Live", False), ("summarize", "Shift", True), ("person", "Akun", False))) + '</div>')
+                     for ic, t, on in (("notifications", "Alerts", False), ("videocam", "Live", False), ("summarize", "Shift", True), ("person", "Akun", False))) + '</div>')
     phones = [("1", "Alert masuk walau HP terkunci", "Foto bukti, kamera, siapa, di mana: supervisor tahu dalam hitungan detik.", phone(lock, True)),
               ("2", "Tangani di lantai gudang", "Lihat klip, ambil alih insiden, tambah foto & catatan, selesaikan.", phone(inc)),
-              ("3", "Ringkasan & serah terima shift", "Angka shift, insiden yang belum selesai, tanda tangan serah terima.", phone(summ.replace("</span>\n", "</span>") + nav))]
+              ("3", "Shift Summary & serah terima", "Angka shift, insiden yang masih Open, tanda tangan serah terima.", phone(summ.replace("</span>\n", "</span>") + nav))]
     cols = "".join(f'<div class="col" style="gap:18px;align-items:center;width:420px"><div style="text-align:center"><div class="row" style="gap:10px;justify-content:center">'
                    f'<span class="mk2">{k}</span><b style="font-size:19px">{a}</b></div><div class="sec" style="font-size:14px;margin-top:6px;max-width:400px">{b}</div></div>{p}</div>'
                    for k, a, b, p in phones)
     css = (".mk2{width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}"
            "body{background:linear-gradient(160deg,#eef4ff 0%,#f6f8fb 55%,#eef2f7 100%)}")
-    body = (f'<div style="padding:44px 72px 0;display:flex;align-items:flex-end;gap:20px"><div><div class="eyebrow">Aplikasi Supervisor · iOS & Android</div>'
+    body = (f'<div style="padding:44px 72px 0;display:flex;align-items:flex-end;gap:20px"><div><div class="eyebrow">Supervisor App · iOS & Android</div>'
             f'<h1 style="font-size:36px;font-weight:700;letter-spacing:-.02em;margin-top:6px">Insiden ditangani dari lantai gudang, bukan dari meja</h1></div>'
             f'<div class="sec" style="margin-left:auto;max-width:520px;font-size:15px;text-align:right">Untuk Supervisor K3 & kepala shift. Notifikasi juga lewat WhatsApp bagi yang belum memasang aplikasi.</div></div>'
             f'<div style="display:flex;justify-content:center;gap:56px;margin-top:30px">{cols}</div>')
