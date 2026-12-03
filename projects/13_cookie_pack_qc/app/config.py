@@ -50,11 +50,11 @@ class Settings:
     fill_threshold: float = 0.45
     hysteresis: float = 0.06
     slot_confirm_s: float = 0.4           # a slot must read the same this long before its state changes
-    hand_overlap: float = 0.12            # a hand box covering this share of a slot hides the slot
+    hand_overlap: float = 0.15            # a hand box covering this share of a slot hides the slot
 
     # alerting
-    settle_s: float = 1.0                 # no hand over the box for this long before the box is judged
-    alert_after_s: float = 1.2            # an incomplete reading must last this long to raise the alert
+    settle_s: float = 0.8                 # no hand over a slot for this long before the box is judged
+    alert_after_s: float = 1.0            # an incomplete reading must last this long to raise the alert
     box_gone_s: float = 1.5               # no box for this long: the box has left the station
     beep: bool = True
 

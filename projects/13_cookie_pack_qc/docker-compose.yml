@@ -1,0 +1,34 @@
+# docker compose up -d --build      then open http://localhost:8000
+#
+# Camera (QC_SOURCE, also changeable later in the dashboard under Pengaturan):
+#   browser                          the camera of the computer/phone that opens the dashboard (any OS)   [default]
+#   http://<phone-ip>:8080/video     phone app "IP Webcam" (Android) or similar, on the same Wi-Fi
+#   rtsp://user:pass@<ip>:554/...    an IP/CCTV camera
+#   http://host.docker.internal:8081/video.mjpg   a webcam on this computer via tools/webcam_relay.py (Mac/Windows)
+#   0                                a USB camera on Linux: use docker-compose.usb.yml as well
+#   file:/samples/sample.mp4         a recording in ./samples, looped (demo without a camera)
+services:
+  pack-qc:
+    build:
+      context: .
+      args:
+        BASE: ${BASE_IMAGE:-python:3.12-slim}
+    image: pack-count-qc:1.0
+    container_name: pack-count-qc
+    ports:
+      - "${QC_PORT:-8000}:8000"
+    environment:
+      QC_SOURCE: ${QC_SOURCE:-browser}
+      QC_SLOTS: ${QC_SLOTS:-3}
+      QC_PRODUCT: ${QC_PRODUCT:-Butter cookie · 3 pcs}
+      QC_MAX_FPS: ${QC_MAX_FPS:-15}
+      TZ: ${TZ:-Asia/Jakarta}
+    volumes:
+      - qc-data:/data
+      - ./samples:/samples:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  qc-data:

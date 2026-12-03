@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack Count QC</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <span class="logo"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7zm9 2.2L5.5 6.6 12 3.7l6.5 2.9L12 9.2zM5 8.3v7.4l6 2.7v-7.4L5 8.3zm8 10.1l6-2.7V8.3l-6 2.7v7.4z"/></svg></span>
+  <b class="brand">Factory Vision</b>
+  <span class="crumb">/ Packing line</span>
+  <span class="crumb on">/ Pack Count QC · <span id="product">Butter cookie · 3 pcs</span></span>
+  <div class="right">
+    <span class="chip" id="srcChip"><i class="dot"></i><span id="srcLabel">–</span></span>
+    <button class="btn" id="camBtn" title="Kirim kamera komputer/HP ini ke server">
+      <svg viewBox="0 0 24 24"><path d="M15 8v8H5V8h10m1-2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4V7a1 1 0 0 0-1-1z"/></svg>
+      <span id="camBtnText">Pakai kamera browser</span></button>
+    <select id="camSelect" class="sel" hidden></select>
+    <button class="btn" id="setBtn"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z"/></svg>Pengaturan</button>
+    <span class="chip clock" id="clock">--:--:--</span>
+    <span class="chip" id="conn"><i class="dot off"></i>offline</span>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="card video">
+    <div class="vwrap">
+      <img id="live" src="/stream.mjpg" alt="kamera">
+      <div class="banner" id="banner" hidden>
+        <svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+        <div><b id="bannerTitle">PACK TIDAK KOMPLIT</b><span id="bannerSub"></span></div>
+        <button class="btn sm" id="ackBtn">Senyapkan</button>
+      </div>
+      <span class="vchip lt"><i class="dot blue"></i><span id="camName">CAM 01 · Packing station</span></span>
+      <span class="vchip rt" id="perf">– fps</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="kpis">
+      <section class="card kpi"><div class="kl"><span class="it blue"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7z"/></svg></span>Box di station</div>
+        <div class="v"><span id="kCount">–</span><small id="kTotal">/3</small></div><div class="s" id="kBox">tidak ada box</div></section>
+      <section class="card kpi"><div class="kl"><span class="it green"><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg></span>Box selesai</div>
+        <div class="v" id="kDone">0</div><div class="s" id="kDoneSub">0 komplit · 0 kurang</div></section>
+      <section class="card kpi"><div class="kl"><span class="it red"><svg viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span>Alert pack kurang</div>
+        <div class="v red" id="kAlerts">0</div><div class="s" id="kAlertSub">belum ada</div></section>
+      <section class="card kpi"><div class="kl"><span class="it cyan"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-2a6 6 0 1 1-6-6V4zm1 2.1V12l4.2 4.2 1.4-1.4L15 11.2V6.1z"/></svg></span>Kecepatan proses</div>
+        <div class="v" id="kFps">–</div><div class="s" id="kFpsSub">frame/detik</div></section>
+    </div>
+
+    <section class="card">
+      <div class="ch"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg><h3>Slot map</h3><span class="sub" id="slotSub">–</span></div>
+      <div class="slots" id="slots"></div>
+      <div class="legend"><span><i class="sw green"></i>ada pack</span><span><i class="sw red"></i>kosong</span><span><i class="sw ring"></i>tertutup tangan / membaca</span></div>
+    </section>
+
+    <section class="card grow">
+      <div class="ch"><svg viewBox="0 0 24 24"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4h-2v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><h3>Event Log</h3><span class="sub r" id="evCount">0 event</span></div>
+      <div class="feed" id="feed"></div>
+    </section>
+  </aside>
+
+  <div class="lower">
+  <section class="card hist">
+    <div class="ch"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg><h3>Box history</h3><span class="sub r">per box yang selesai · <a href="/api/export.csv">Export CSV</a></span></div>
+    <table class="tbl"><thead><tr><th>Box</th><th>Selesai</th><th>Isi</th><th>Status</th><th>Slot kosong</th><th>Tindakan</th></tr></thead><tbody id="hist"></tbody></table>
+  </section>
+
+  <section class="card chart">
+    <div class="ch"><svg viewBox="0 0 24 24"><path d="M3 20h18v1H3zM5 17l4-5 4 3 6-8 1.5 1.2-7.2 9.6-4-3L6.5 18z"/></svg><h3>Isi box di station</h3><span class="sub r" id="chartSub">10 menit terakhir</span></div>
+    <canvas id="chart"></canvas>
+    <div class="legend"><span><i class="sw blue"></i>jumlah pack</span><span><i class="sw dash"></i>standar <b id="stdN">3</b></span></div>
+  </section>
+  </div>
+
+  <section class="card timeline">
+    <b>Event timeline</b>
+    <div class="tl" id="tl"><div class="bar"></div></div>
+    <div class="legend"><span><i class="sw red"></i>High</span><span><i class="sw amber"></i>Medium</span><span><i class="sw blue"></i>Low</span><span><i class="sw slate"></i>Info</span></div>
+  </section>
+</main>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="panel">
+    <div class="ph"><h2>Pengaturan</h2><button class="btn sm" id="closeSet">Tutup</button></div>
+    <h4>Sumber kamera</h4>
+    <div class="row"><input id="srcInput" class="inp" placeholder="browser · 0 · rtsp://… · http://…/video · file:/data/sample.mp4"><button class="btn pri" id="srcApply">Pakai</button></div>
+    <div class="hint">Contoh: <code>browser</code> (kamera di halaman ini), <code>0</code> (USB camera di Linux), <code>http://IP-HP:8080/video</code> (aplikasi IP Webcam), <code>http://host.docker.internal:8081/video.mjpg</code> (tools/webcam_relay.py), <code>file:/data/sample.mp4</code> (rekaman).</div>
+    <div class="row"><label>Putar gambar</label><select id="rotate" class="sel"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+      <label>Jumlah slot</label><input id="slotsN" class="inp sm" type="number" min="1" max="12"></div>
+    <h4>Kalibrasi slot (pakai kamera ini)</h4>
+    <div class="hint">Taruh box terbuka di bawah kamera, tangan di luar gambar, lalu tekan. Masing-masing 2 detik.</div>
+    <div class="row"><button class="btn" id="calFull">1. Box PENUH (semua pack)</button><button class="btn" id="calEmpty">2. Box KOSONG</button><button class="btn sm" id="calReset">Reset</button></div>
+    <div class="hint" id="calInfo">–</div>
+    <h4>Ambang dan waktu</h4>
+    <div class="row"><label>Ambang isi</label><input id="thr" class="inp sm" type="number" step="0.01" min="0.05" max="0.95">
+      <label>Tunggu tanpa tangan (s)</label><input id="settle" class="inp sm" type="number" step="0.1" min="0" max="10">
+      <label>Alert setelah (s)</label><input id="alertAfter" class="inp sm" type="number" step="0.1" min="0" max="10"></div>
+    <div class="row"><label><input type="checkbox" id="beep"> Bunyi saat alert</label><button class="btn pri" id="saveSet">Simpan</button></div>
+    <h4>Operasi</h4>
+    <div class="row"><button class="btn" id="finishBox">Box selesai (tutup record box sekarang)</button><button class="btn danger" id="resetAll">Reset shift (hapus data)</button></div>
+  </div>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

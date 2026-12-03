@@ -1,0 +1,10 @@
+# Linux with a USB camera:  docker compose -f docker-compose.yml -f docker-compose.usb.yml up -d --build
+# (another camera: change /dev/video0 and QC_SOURCE, e.g. /dev/video2 and "2")
+services:
+  pack-qc:
+    devices:
+      - "/dev/video0:/dev/video0"
+    group_add:
+      - video
+    environment:
+      QC_SOURCE: "0"
