@@ -1819,7 +1819,7 @@ def p21_mobile() -> str:
            + "".join(f'<span class="col" style="align-items:center;gap:2px;{"color:var(--brand)" if on else ""}">{I(ic, on, 22)}{t}</span>'
                      for ic, t, on in (("notifications", "Alerts", False), ("videocam", "Live", False), ("summarize", "Shift", True), ("person", "Akun", False))) + '</div>')
     phones = [("1", "Alert masuk walau HP terkunci", "Foto bukti, kamera, siapa, di mana: supervisor tahu dalam hitungan detik.", phone(lock, True)),
-              ("2", "Tangani di lantai gudang", "Lihat klip, ambil alih insiden, tambah foto & catatan, selesaikan.", phone(inc)),
+              ("2", "Tangani langsung di lokasi", "Lihat klip, ambil alih insiden, tambah foto & catatan, selesaikan.", phone(inc)),
               ("3", "Shift Summary & serah terima", "Angka shift, insiden yang masih Open, tanda tangan serah terima.", phone(summ.replace("</span>\n", "</span>") + nav))]
     cols = "".join(f'<div class="col" style="gap:18px;align-items:center;width:420px"><div style="text-align:center"><div class="row" style="gap:10px;justify-content:center">'
                    f'<span class="mk2">{k}</span><b style="font-size:19px">{a}</b></div><div class="sec" style="font-size:14px;margin-top:6px;max-width:400px">{b}</div></div>{p}</div>'
@@ -1827,7 +1827,7 @@ def p21_mobile() -> str:
     css = (".mk2{width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}"
            "body{background:linear-gradient(160deg,#eef4ff 0%,#f6f8fb 55%,#eef2f7 100%)}")
     body = (f'<div style="padding:44px 72px 0;display:flex;align-items:flex-end;gap:20px"><div><div class="eyebrow">Supervisor App · iOS & Android</div>'
-            f'<h1 style="font-size:36px;font-weight:700;letter-spacing:-.02em;margin-top:6px">Insiden ditangani dari lantai gudang, bukan dari meja</h1></div>'
+            f'<h1 style="font-size:36px;font-weight:700;letter-spacing:-.02em;margin-top:6px">Supervisor terima alert dan tangani insiden langsung dari HP</h1></div>'
             f'<div class="sec" style="margin-left:auto;max-width:520px;font-size:15px;text-align:right">Untuk Supervisor K3 & kepala shift. Notifikasi juga lewat WhatsApp bagi yang belum memasang aplikasi.</div></div>'
             f'<div style="display:flex;justify-content:center;gap:56px;margin-top:30px">{cols}</div>')
     return doc(body + f'<div class="wm">{WM_POC}</div>', extra_css=css)
