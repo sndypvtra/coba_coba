@@ -295,18 +295,18 @@ open class ScreenshotTest {
         shot("05d_tandai_sebagian") {
             PhotoShotView(partial, listOf(partial), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {})
         }
-        val added = partial.copy(extra = listOf(PickPoint((midX + fb[2]) / 2f, (fb[1] + fb[3]) / 2f, true), PickPoint(fb[2] + 30f, fb[3] + 40f, false)),
-            stage = "Memotong paket…")
-        shot("05e_tandai_tambah_buang") {
-            PhotoShotView(added, listOf(added), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.ADD)
+        // Kecualikan: a point on the floor next to the parcel, while the cut-out is measured again
+        val added = partial.copy(extra = listOf(PickPoint(fb[2] + 30f, fb[3] + 40f, false)), stage = "Memotong paket…")
+        shot("05e_tandai_kecualikan") {
+            PhotoShotView(added, listOf(added), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.REMOVE)
         }
-        // Perbesar: the photo over the whole screen for careful marking
-        shot("05h_tandai_layar_penuh") { MarkFullScreen(added, null, MarkMode.ADD, {}, PickActions.NONE) {} }
         val m4 = (fb[2] - fb[0]) * 0.04f
         val boxed = withMarker.shot.copy(tap = null, box = listOf(fb[0] - m4, fb[1] - m4, fb[2] + m4, fb[3] + m4))
         shot("05f_tandai_kotak") {
             PhotoShotView(boxed, listOf(boxed), r, "Resi 11009876543210 · 1 foto", 6000, "Marker A4", PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.BOX)
         }
+        // Perbesar: the photo over the whole screen for careful marking (Area, the box with its handles)
+        shot("05h_tandai_layar_penuh") { MarkFullScreen(boxed, r, MarkMode.BOX, {}, PickActions.NONE) {} }
         // the box being dragged: the cut-out follows, the size comes when the finger lifts
         val dragging = cutOut(part).copy(tap = null, box = listOf(fb[0] - m4, fb[1] - m4, midX + 10f, fb[3] + m4), result = null, draft = true)
         shot("05g_tandai_kotak_digeser") {

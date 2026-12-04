@@ -81,8 +81,9 @@ class SmallScreenLayoutTest {
         assertWhole("${r.lengthCm.cm()} × ${r.widthCm.cm()} × ${r.heightCm.cm()} cm")      // the size, under the tools
         assertWhole("Akurat", substring = true)                                               // its status
         assertWhole("Pakai ukuran", substring = true)                                         // and the button that takes it
-        assertWhole("Ulangi"); assertWhole("Tambah", substring = true)
-        assertWhole("Urungkan"); assertWhole("Kotak"); assertWhole("Perbesar")
+        assertWhole("Ulangi"); assertWhole("Tambah")                          // the add-photo tile
+        assertWhole("Urungkan"); assertWhole("Area"); assertWhole("Kecualikan"); assertWhole("Hapus"); assertWhole("Perbesar")
+        assertTrue("no Tambah mode", rule.onAllNodesWithText("Tambah", useUnmergedTree = true).fetchSemanticsNodes().size == 1)   // only the add-photo tile
     }
 
     @Test fun cameraWithPhotosFits() = camera(1f)

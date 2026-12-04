@@ -62,10 +62,9 @@ import kotlin.math.min
 
 /** How a touch on the photo is read. */
 enum class MarkMode(val label: String, val icon: String, val hint: String) {
-    PICK("Pilih", "touch_app", "Ketuk paket untuk memilih. Hanya sebagian yang terpilih? Pakai Tambah atau Kotak."),
-    ADD("Tambah", "add", "Ketuk bagian paket yang belum ikut terpilih."),
-    REMOVE("Buang", "close", "Ketuk bagian yang bukan paket (lantai, marker) untuk membuangnya."),
-    BOX("Kotak", "crop_free", "Geser pojok atau sisi kotak sampai seluruh paket masuk. Geser bagian tengah untuk memindah kotak."),
+    PICK("Pilih", "touch_app", "Ketuk paket untuk memilih. Hanya sebagian yang terpilih? Pakai Area."),
+    BOX("Area", "highlight_alt", "Geser pojok atau sisi kotak sampai seluruh paket masuk. Geser bagian tengah untuk memindah kotak."),
+    REMOVE("Kecualikan", "do_not_disturb_on", "Ketuk bagian yang bukan paket (lantai, marker) supaya tidak ikut diukur."),
 }
 
 /** What a finger on the box grabbed. */
@@ -79,7 +78,7 @@ private sealed class Grab {
 
 /**
  * The photo as an editor: it never scrolls with the page, pinches to zoom (up to 5×) and pans with one finger when
- * zoomed. Pick, Tambah and Buang read a tap; Kotak shows the box with a handle on each corner and side (48 dp to touch,
+ * zoomed. Pilih and Kecualikan read a tap; Area shows the box with a handle on each corner and side (48 dp to touch,
  * white on a dark outline to be seen on any carton or floor), moved whole from its middle. While the box moves, the
  * cut-out follows it (PickActions.preview) and a loupe shows the corner under the finger; the size is measured when
  * the finger lifts. Every change can be taken back (Urungkan).
@@ -100,7 +99,7 @@ internal fun MarkEditor(shot: PhotoShotUi, mode: MarkMode, actions: PickActions,
     val modeNow by rememberUpdatedState(mode)
     val box = dragBox ?: shot.box?.toFloatArray()
 
-    // Kotak on a partial cut-out: the box starts round what is already cut, applied at once (Urungkan takes it back)
+    // Area on a partial cut-out: the box starts round what is already cut, applied at once (Urungkan takes it back)
     LaunchedEffect(shot.index, mode) {
         if (mode == MarkMode.BOX && shot.box == null && shot.mask != null) {
             shot.mask.bounds()?.let { b ->
@@ -200,7 +199,6 @@ internal fun MarkEditor(shot: PhotoShotUi, mode: MarkMode, actions: PickActions,
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             when (m) {
                                 MarkMode.PICK -> actionsNow.pick(s.index, Prompt(tap = listOf(q.x, q.y)))
-                                MarkMode.ADD -> actionsNow.pick(s.index, if (!s.picked) Prompt(tap = listOf(q.x, q.y)) else Prompt(s.tap, s.box, s.extra + PickPoint(q.x, q.y, true)))
                                 MarkMode.REMOVE -> if (s.picked) actionsNow.pick(s.index, Prompt(s.tap, s.box, s.extra + PickPoint(q.x, q.y, false)))
                                 MarkMode.BOX -> Unit
                             }
@@ -247,7 +245,7 @@ internal fun MarkEditor(shot: PhotoShotUi, mode: MarkMode, actions: PickActions,
     }
 }
 
-/** A point put on the photo: a dot with a white ring, and + or − for Tambah / Buang. */
+/** A point put on the photo: a dot with a white ring, and − for Kecualikan (+ for a positive point). */
 private fun DrawScope.point(c: Offset, color: Color, sign: String?) {
     drawCircle(Color.Black.copy(alpha = 0.35f), 12.dp.toPx(), c)
     drawCircle(Color.White, 10.dp.toPx(), c)
@@ -313,7 +311,7 @@ private fun DrawScope.loupe(pic: android.graphics.Bitmap, tint: android.graphics
 }
 
 /**
- * The modes as one switch, then Urungkan and Hapus pilihan; the mode's one-line instruction under them. [compact] (a
+ * The modes as one switch (Pilih, Area, Kecualikan), then Urungkan and Hapus pilihan; the mode's one-line instruction under them. [compact] (a
  * short screen): all on one line, the instruction shown by the caller in its panel (MarkHint).
  */
 @Composable
@@ -339,7 +337,7 @@ internal fun MarkToolbar(mode: MarkMode, onMode: (MarkMode) -> Unit, canUndo: Bo
     } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         modes(Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T(mode.hint, 12.sp, color = C.t2, modifier = Modifier.weight(1f), maxLines = 3)
+            T(mode.hint, 12.sp, color = C.t2, modifier = Modifier.weight(1f), maxLines = 4)
             ToolButton("Urungkan", "replay", canUndo, onUndo)
             ToolButton("Hapus", "close", canClear, onClear)
         }

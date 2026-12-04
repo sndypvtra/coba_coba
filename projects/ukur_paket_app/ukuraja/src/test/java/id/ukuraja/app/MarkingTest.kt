@@ -89,7 +89,7 @@ class MarkingTest {
         println(String.format(Locale.US, "partial cut-out: IoU %.2f with the carton", iou(partial)))
         assertTrue(iou(partial) < 0.8)
 
-        // Kotak: the box stretched over the whole parcel (with a small margin)
+        // Area: the box stretched over the whole parcel (with a small margin)
         val full = listOf(tb[0] - 4, tb[1] - 4, tb[2] + 4, tb[3] + 4)
         f.pick(0, Prompt(box = full))
         until { f.settled() }
@@ -104,13 +104,6 @@ class MarkingTest {
         until { f.settled() }
         assertEquals(leftHalf, f.shot().box)
         assertEquals(partial.area.toDouble(), f.shot().mask!!.area.toDouble(), partial.area * 0.02)
-
-        // Tambah bagian: a point on the missing right half
-        val right = PickPoint((tb[0] + 3 * tb[2]) / 4, (tb[1] + tb[3]) / 2, true)
-        f.pick(0, Prompt(box = null, tap = listOf((3 * tb[0] + tb[2]) / 4, (tb[1] + tb[3]) / 2), extra = listOf(right)))
-        until { f.settled() }
-        println(String.format(Locale.US, "tap + point on the missing part: IoU %.2f", iou(f.shot().mask!!)))
-        assertTrue(iou(f.shot().mask!!) > iou(partial))
     }
 
     @Test fun aPointOnWhatIsNotTheParcelTakesItOut() {
@@ -120,7 +113,7 @@ class MarkingTest {
         val wide = listOf(minOf(tb[0], mx - 30), minOf(tb[1], my - 30), maxOf(tb[2], mx + 30), maxOf(tb[3], my + 30))
         f.pick(0, Prompt(box = wide))
         until { f.settled() }
-        // Buang bagian: a point on the sheet
+        // Kecualikan: a point on the sheet
         f.pick(0, Prompt(box = wide, extra = listOf(PickPoint(mx, my, false))))
         until { f.settled() }
         assertFalse("the sheet's middle is out of the cut-out", f.shot().mask!![mx, my])

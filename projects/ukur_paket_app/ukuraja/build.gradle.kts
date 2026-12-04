@@ -15,7 +15,7 @@ android {
         applicationId = "id.ukuraja.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7          // 1.0.0 build 7: small-screen layout (DT50), big-font fixes, repo debug key
+        versionCode = 8          // 1.0.0 build 8: marking tools Pilih / Area / Kecualikan (Tambah taken out)
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

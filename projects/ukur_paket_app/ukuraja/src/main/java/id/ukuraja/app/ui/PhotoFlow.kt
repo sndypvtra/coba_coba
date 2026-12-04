@@ -327,7 +327,7 @@ class PhotoFlow(private val model: AppModel) : PickActions {
             val m = withContext(Dispatchers.Default) { cut(sam, e, p) }
             if (!newest()) return@launchSafe
             if (m == null || m.area < 30) {
-                update(index) { it.copy(stage = null, mask = null, tint = null, outline = null, error = "Paket tidak terpotong: ketuk tepat di paketnya, atau pakai Kotak") }
+                update(index) { it.copy(stage = null, mask = null, tint = null, outline = null, error = "Paket tidak terpotong: ketuk tepat di paketnya, atau pakai Area") }
                 return@launchSafe
             }
             val tint = withContext(Dispatchers.Default) { tint(m) }
