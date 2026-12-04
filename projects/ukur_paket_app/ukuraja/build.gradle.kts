@@ -11,10 +11,9 @@ plugins {
 // weight, history, export), on the same measuring engine as UkurPaket (:core).
 // Release signing: a keystore named in keystore.properties (storeFile, storePassword, keyAlias, keyPassword) at the
 // project root, or in UKURAJA_KEYSTORE_PROPERTIES. Kept out of git; without it the release falls back to the debug key.
-val releaseKeys = Properties().apply {
-    val f = (System.getenv("UKURAJA_KEYSTORE_PROPERTIES") ?: "").let { if (it.isNotBlank()) file(it) else rootProject.file("keystore.properties") }
-    if (f.exists()) f.inputStream().use { this.load(it) }
-}
+// A relative storeFile is read from the folder that holds the properties file.
+val releaseKeysFile = (System.getenv("UKURAJA_KEYSTORE_PROPERTIES") ?: "").let { if (it.isNotBlank()) file(it) else rootProject.file("keystore.properties") }
+val releaseKeys = Properties().apply { if (releaseKeysFile.exists()) releaseKeysFile.inputStream().use { this.load(it) } }
 
 android {
     namespace = "id.ukuraja.app"
@@ -31,7 +30,7 @@ android {
 
     signingConfigs {
         if (releaseKeys.getProperty("storeFile") != null) create("release") {
-            storeFile = file(releaseKeys.getProperty("storeFile"))
+            storeFile = releaseKeysFile.absoluteFile.parentFile.resolve(releaseKeys.getProperty("storeFile"))
             storePassword = releaseKeys.getProperty("storePassword")
             keyAlias = releaseKeys.getProperty("keyAlias")
             keyPassword = releaseKeys.getProperty("keyPassword")
