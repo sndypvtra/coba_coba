@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,6 +9,13 @@ plugins {
 
 // UkurAja: the parcel app with only what the field needs (scan the label, measure by photo with the printed marker,
 // weight, history, export), on the same measuring engine as UkurPaket (:core).
+// Release signing: a keystore named in keystore.properties (storeFile, storePassword, keyAlias, keyPassword) at the
+// project root, or in UKURAJA_KEYSTORE_PROPERTIES. Kept out of git; without it the release falls back to the debug key.
+val releaseKeys = Properties().apply {
+    val f = (System.getenv("UKURAJA_KEYSTORE_PROPERTIES") ?: "").let { if (it.isNotBlank()) file(it) else rootProject.file("keystore.properties") }
+    if (f.exists()) f.inputStream().use { this.load(it) }
+}
+
 android {
     namespace = "id.ukuraja.app"
     compileSdk = 35
@@ -15,17 +24,25 @@ android {
         applicationId = "id.ukuraja.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6          // 1.0.0 build 6: interactive marking, barcode strip
+        versionCode = 7          // 1.0.0 build 7: small-screen layout (DT50), big-font fixes, release key
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    signingConfigs {
+        if (releaseKeys.getProperty("storeFile") != null) create("release") {
+            storeFile = file(releaseKeys.getProperty("storeFile"))
+            storePassword = releaseKeys.getProperty("storePassword")
+            keyAlias = releaseKeys.getProperty("keyAlias")
+            keyPassword = releaseKeys.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so a test build installs without a keystore; use a real key for Play.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

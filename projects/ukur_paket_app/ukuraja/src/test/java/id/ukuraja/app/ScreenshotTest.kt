@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import id.ukuraja.app.data.Measurement
 import id.ukuraja.app.data.Status
@@ -32,6 +34,7 @@ import id.ukuraja.app.ui.PhotoShotView
 import id.ukuraja.app.ui.PickActions
 import id.ukuraja.app.ui.PickPoint
 import id.ukuraja.app.ui.MarkMode
+import id.ukuraja.app.ui.MarkFullScreen
 import id.ukuraja.app.scan.ScanCamera
 import id.ukurpaket.app.measure.Mask
 import id.ukuraja.app.ui.ScanChrome
@@ -90,12 +93,18 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xxhdpi")
-class ScreenshotTest {
+open class ScreenshotTest {
     private val app: Application = RuntimeEnvironment.getApplication()
+    /** Where the pictures go, and the system font size they are drawn at (the subclasses: a small phone, a big font). */
+    protected open val out = "screenshots"
+    protected open val fontScale = 1f
 
     private fun shot(name: String, content: @Composable () -> Unit) =
-        captureRoboImage("screenshots/$name.png") {
-            CompositionLocalProvider(LocalStill provides true) { UkurAjaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { content() } } }
+        captureRoboImage("$out/$name.png") {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalStill provides true, LocalDensity provides Density(d.density, fontScale)) {
+                UkurAjaTheme { Box(Modifier.fillMaxSize().background(C.bg)) { content() } }
+            }
         }
 
     private fun model(): AppModel {
@@ -106,25 +115,6 @@ class ScreenshotTest {
     private fun screen(name: String, m: AppModel, s: Screen) {
         m.stack.clear(); m.stack.add(Screen.Home); if (s != Screen.Home) m.stack.add(s)
         shot(name) { App(m, LocalContext.current as Activity) }
-    }
-
-    private class Measured(val pic: Bitmap, val full: Bitmap, val shot: PhotoShotUi, val result: PhotoResult)
-
-    /** The scene through the engine, as PhotoFlow does it: markers on the full picture, the size on the 480 one. */
-    private fun measure(scene: Scene): Measured {
-        val argb = scene.render()
-        val dets = Aruco.detect(Luma(scene.w, scene.h, scene.luma(argb)), MarkerSheet.IDS)
-        val half = scene.half(argb)
-        val pic = Bitmap.createBitmap(half, scene.w / 2, scene.h / 2, Bitmap.Config.ARGB_8888)
-        val full = Bitmap.createBitmap(argb, scene.w, scene.h, Bitmap.Config.ARGB_8888)
-        val mask = scene.mask()
-        val k = scene.k.scaled(scene.w / 2, scene.h / 2)
-        val obs = dets.map { MarkerObservation.of(it, 0.16, 0.5f) }
-        val r = PhotoMeasure.measure(mask, k, scene.up, scene.depth(1.3), DepthModel.DEFAULT_SCALE, calibrated = false, markers = obs)
-        val outline = mask.outline().flatMap { listOf(it.a / mask.w, it.b / mask.h) }
-        val shot = PhotoShotUi(0, pic, k, scene.up, scene.down.toFloat(), true, ready = true, tap = listOf(270f, 300f), mask = mask,
-            tint = PhotoFlow.tint(mask), outline = outline, result = r, lumaW = scene.w, lumaH = scene.h, markers = dets)
-        return Measured(pic, full, shot, r)
     }
 
     /**
@@ -200,7 +190,7 @@ class ScreenshotTest {
         val ev = File(dir, "evidence.jpg")
         val q = withMarker.shot.markerFractions.first()
         PhotoFiles.evidence(withMarker.full, r.corners, withMarker.shot.outline, ev, q, "Marker A4 · 16 cm")
-        File("screenshots").mkdirs(); ev.copyTo(File("screenshots/bukti_foto.jpg"), overwrite = true)
+        File(out).mkdirs(); ev.copyTo(File("$out/bukti_foto.jpg"), overwrite = true)
 
         val m = model()
         records(dir, ev).forEach { m.store.save(it) }
@@ -286,6 +276,12 @@ class ScreenshotTest {
         shot("05b_hasil_dua_foto") {
             PhotoShotView(withMarker.shot, shotsTwo, r, "Resi 11009876543210 · 2 foto", 6000, "Marker A4", PickActions.NONE, {}, {}, {}, {}, {}, {})
         }
+        // the camera again for another photo of the same parcel
+        shot("04b_kamera_foto_ketiga") {
+            PhotoCameraChrome("Ukur paket", "Resi 11009876543210 · 2 foto", live, lm, false, null, shotsTwo, {}, {}, {}, {}) {
+                Image(withMarker.pic.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
         shot("05c_daftar_foto") {
             Column(Modifier.padding(16.dp)) { id.ukuraja.app.ui.PhotoList(shotsTwo, 0, {}, {}, { _, _ -> }, {}, {}) }
         }
@@ -304,6 +300,8 @@ class ScreenshotTest {
         shot("05e_tandai_tambah_buang") {
             PhotoShotView(added, listOf(added), null, "Resi 11009876543210 · 1 foto", 6000, null, PickActions.NONE, {}, {}, {}, {}, {}, {}, initialMode = MarkMode.ADD)
         }
+        // Perbesar: the photo over the whole screen for careful marking
+        shot("05h_tandai_layar_penuh") { MarkFullScreen(added, null, MarkMode.ADD, {}, PickActions.NONE) {} }
         val m4 = (fb[2] - fb[0]) * 0.04f
         val boxed = withMarker.shot.copy(tap = null, box = listOf(fb[0] - m4, fb[1] - m4, fb[2] + m4, fb[3] + m4))
         shot("05f_tandai_kotak") {
@@ -328,6 +326,36 @@ class ScreenshotTest {
             }
         }
         val info = ReportInfo(Period.ALL, System.currentTimeMillis(), "UkurAja 1.0.0", "Urovo DT50")
-        Report.write(m.store.measurements.value, info, File("screenshots/contoh_laporan.xlsx")) { Thumbs.of(it.photo) }
+        Report.write(m.store.measurements.value, info, File("$out/contoh_laporan.xlsx")) { Thumbs.of(it.photo) }
     }
+}
+
+/**
+ * The same screens on the field phone (Urovo DT50: 720 x 1440 px at 2x, 360 x 720 dp, about 648 dp between the status
+ * bar and the navigation buttons), and there with the font Android's "large" setting gives. What the phone shows must
+ * fit there: the size, the buttons, nothing cut off.
+ */
+@Config(sdk = [35], qualifiers = "w360dp-h648dp-xhdpi")
+class SmallScreenTest : ScreenshotTest() { override val out = "screenshots/kecil" }
+
+@Config(sdk = [35], qualifiers = "w360dp-h648dp-xhdpi")
+class SmallScreenBigFontTest : ScreenshotTest() { override val out = "screenshots/kecil_font130"; override val fontScale = 1.3f }
+
+internal class Measured(val pic: Bitmap, val full: Bitmap, val shot: PhotoShotUi, val result: PhotoResult)
+
+/** The scene through the engine, as PhotoFlow does it: markers on the full picture, the size on the 480 one. */
+internal fun measure(scene: Scene): Measured {
+    val argb = scene.render()
+    val dets = Aruco.detect(Luma(scene.w, scene.h, scene.luma(argb)), MarkerSheet.IDS)
+    val half = scene.half(argb)
+    val pic = Bitmap.createBitmap(half, scene.w / 2, scene.h / 2, Bitmap.Config.ARGB_8888)
+    val full = Bitmap.createBitmap(argb, scene.w, scene.h, Bitmap.Config.ARGB_8888)
+    val mask = scene.mask()
+    val k = scene.k.scaled(scene.w / 2, scene.h / 2)
+    val obs = dets.map { MarkerObservation.of(it, 0.16, 0.5f) }
+    val r = PhotoMeasure.measure(mask, k, scene.up, scene.depth(1.3), DepthModel.DEFAULT_SCALE, calibrated = false, markers = obs)
+    val outline = mask.outline().flatMap { listOf(it.a / mask.w, it.b / mask.h) }
+    val shot = PhotoShotUi(0, pic, k, scene.up, scene.down.toFloat(), true, ready = true, tap = listOf(270f, 300f), mask = mask,
+        tint = PhotoFlow.tint(mask), outline = outline, result = r, lumaW = scene.w, lumaH = scene.h, markers = dets)
+    return Measured(pic, full, shot, r)
 }

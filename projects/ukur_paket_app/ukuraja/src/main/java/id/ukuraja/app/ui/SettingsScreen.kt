@@ -1,5 +1,8 @@
 package id.ukuraja.app.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.app.Activity
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +54,7 @@ fun SettingsScreen(model: AppModel, activity: Activity) {
     var excel by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar("Pengaturan")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).panelScroll().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card {
                 T("Petugas", 15.sp, FontWeight.SemiBold)
                 T("Nama yang tercatat di setiap hasil ukur dan di file ekspor.", 12.5.sp, color = C.t2)
@@ -114,7 +117,7 @@ fun SettingsScreen(model: AppModel, activity: Activity) {
 private fun ExcelDialog(ms: List<Measurement>, onDismiss: () -> Unit, onPick: (Period) -> Unit) {
     AlertDialog(onDismissRequest = onDismiss,
         title = { T("Ekspor Excel", 18.sp, FontWeight.SemiBold) },
-        text = { ExcelChoices(ms, System.currentTimeMillis(), onPick) },
+        text = { Box(Modifier.verticalScroll(rememberScrollState())) { ExcelChoices(ms, System.currentTimeMillis(), onPick) } },
         confirmButton = {}, dismissButton = { TextButton(onClick = onDismiss) { T("Batal", color = C.t2) } })
 }
 
@@ -157,13 +160,21 @@ private fun ResiFormatCard(model: AppModel, s: Settings) {
             Spacer(Modifier.height(10.dp))
             var len by remember { mutableStateOf(s.resiLength) }
             var pre by remember { mutableStateOf(s.resiPrefix) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // side by side where both labels fit on one line, one under the other on a narrow phone or with a big font
+            val lenField = @Composable { m: Modifier ->
                 OutlinedTextField(len, { v -> len = v.take(7); if (ResiRule.validLength(len)) model.store.update { it.copy(resiLength = len.trim()) } },
-                    label = { T("Jumlah karakter") }, singleLine = true, modifier = Modifier.weight(1f), isError = !ResiRule.validLength(len),
+                    label = { T("Jumlah karakter", maxLines = 1) }, singleLine = true, modifier = m, isError = !ResiRule.validLength(len),
                     supportingText = { T(if (ResiRule.validLength(len)) "contoh: 14 atau 12-16" else "tulis 14 atau 12-16", 11.sp, color = if (ResiRule.validLength(len)) C.t3 else C.red) })
+            }
+            val preField = @Composable { m: Modifier ->
                 OutlinedTextField(pre, { v -> pre = v.take(30); model.store.update { it.copy(resiPrefix = pre) } },
-                    label = { T("Awalan (boleh kosong)") }, singleLine = true, modifier = Modifier.weight(1f),
-                    supportingText = { T("contoh: 11, 51", 11.sp, color = C.t3) })
+                    label = { T("Awalan resi", maxLines = 1) }, singleLine = true, modifier = m,
+                    supportingText = { T("boleh kosong · contoh: 11, 51", 11.sp, color = C.t3) })
+            }
+            BoxWithConstraints {
+                val wide = maxWidth >= 380.dp && LocalDensity.current.fontScale <= 1.1f
+                if (wide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { lenField(Modifier.weight(1f)); preField(Modifier.weight(1f)) }
+                else Column { lenField(Modifier.fillMaxWidth()); preField(Modifier.fillMaxWidth()) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("Hanya angka", 14.sp, modifier = Modifier.weight(1f))

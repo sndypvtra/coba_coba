@@ -1,5 +1,12 @@
 package id.ukuraja.app.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,12 +128,15 @@ fun HomeScreen(model: AppModel, activity: Activity) {
                     Row(Modifier.fillMaxWidth().padding(top = if (first) 6.dp else 0.dp, bottom = if (last) 6.dp else 0.dp).clip(RoundedCornerShape(10.dp))
                         .clickable { model.go(Screen.Detail(m.id)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Photo(m.photo, Modifier.size(40.dp, 54.dp).clip(RoundedCornerShape(8.dp)), sample = 4)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            T(m.resi, 14.sp, FontWeight.SemiBold, maxLines = 1)
-                            T((if (m.atHub) m.note ?: m.dims() else m.dims() + " · ${m.chargedKg.id(2)} kg") + " · " +
-                                SimpleDateFormat("HH:mm", ID_LOCALE).format(Date(m.createdAt)), 12.5.sp, color = C.t2, maxLines = 1)
+                        // the resi on the row's whole width, read in full; the time and the status under the size
+                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FitT(m.resi, 14.sp, FontWeight.SemiBold, min = 11.sp)
+                            T(if (m.atHub) m.note ?: m.dims() else m.dims() + " · ${m.chargedKg.id(2)} kg", 12.5.sp, color = C.t2, maxLines = 2)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                T(SimpleDateFormat("HH:mm", ID_LOCALE).format(Date(m.createdAt)), 12.sp, color = C.t3, modifier = Modifier.weight(1f))
+                                StatusChip(m)
+                            }
                         }
-                        StatusChip(m)
                     }
                     if (!last) Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(C.line))
                 }
@@ -177,7 +187,12 @@ fun ResiDialog(rule: ResiRule? = null, onDismiss: () -> Unit, onOk: (String) -> 
     AlertDialog(onDismissRequest = onDismiss,
         title = { T("Nomor resi", 18.sp, FontWeight.SemiBold) },
         text = {
-            OutlinedTextField(v, { v = it.take(60) }, singleLine = true, isError = why != null,
+            // the keyboard opens at once, and its Done key takes the number
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            OutlinedTextField(v, { v = it.take(60) }, singleLine = true, isError = why != null, modifier = Modifier.focusRequester(focus),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (code.isNotEmpty()) onOk(code) }),
                 supportingText = { T(why?.let { "Bukan format resi: $it" } ?: "Lihat nomor pengiriman di label paket" + (rule?.let { " (${it.describe()})" } ?: ""),
                     12.sp, color = if (why != null) C.amber else C.t3) })
         },

@@ -18,11 +18,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -146,6 +155,9 @@ private fun LiveCamera(model: AppModel, f: PhotoFlow, subtitle: String) {
 internal fun PhotoCameraChrome(title: String, subtitle: String, live: PhotoCamera.Live?, marker: LiveMarkerState?, capturing: Boolean, error: String?,
                                shots: List<PhotoShotUi>, onBack: () -> Unit, onGuide: () -> Unit, onShutter: () -> Unit, onOpen: (Int) -> Unit,
                                preview: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // a short screen (DT50): no thumbnails under the picture (Kembali ke hasil shows them), so the preview stays big
+    val compact = maxHeight < 720.dp
     Column(Modifier.fillMaxSize()) {
         TopBar(title, subtitle, onBack = onBack) {
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onGuide), contentAlignment = Alignment.Center) { Sym("help", 22.dp, C.ink) }
@@ -176,7 +188,7 @@ internal fun PhotoCameraChrome(title: String, subtitle: String, live: PhotoCamer
             if (error != null) Banner(error, C.redL, C.red, "error")
             // below the picture, so it never hides the parcel or the sheet
             if (error == null) Readiness(live, marker, Modifier)
-            if (shots.isNotEmpty()) ShotStrip(shots, null, onOpen, onAdd = null)
+            if (shots.isNotEmpty() && !compact) ShotStrip(shots, null, onOpen, onAdd = null)
             // all three checks green: the button breathes, the courier knows it is the moment
             val ready = !capturing && error == null && ready(live) && marker?.big == true
             val t = loopClock(1400, still = 0f)
@@ -186,9 +198,13 @@ internal fun PhotoCameraChrome(title: String, subtitle: String, live: PhotoCamer
                     capturing -> "Tahan diam, mengukur jarak…"
                     marker?.big != true -> "Ambil foto tanpa marker"
                     else -> "Ambil foto"
-                }, if (capturing) "timer" else "photo_camera", Modifier.fillMaxWidth().scale(pulse), enabled = !capturing && error == null) { onShutter() }
-            if (shots.isNotEmpty()) SecondaryButton("Kembali ke hasil", "arrow_back", Modifier.fillMaxWidth()) { onOpen(shots.last().index) }
+                }, if (capturing) "timer" else "photo_camera", Modifier.fillMaxWidth().scale(pulse), enabled = !capturing && error == null,
+                short = if (capturing) "Tahan diam…" else if (marker?.big != true) "Foto tanpa marker" else null) { onShutter() }
+            if (shots.isNotEmpty()) SecondaryButton("Kembali ke hasil (${shots.size} foto)", "arrow_back", Modifier.fillMaxWidth(), short = "Kembali ke hasil") {
+                onOpen(shots.last().index)
+            }
         }
+    }
     }
 }
 
@@ -206,61 +222,72 @@ private fun ShotScreen(model: AppModel, f: PhotoFlow, shot: PhotoShotUi, subtitl
         onHub = { hub = true },
         onRemove = { i -> f.remove(i) },
         onInclude = { i, on -> f.setIncluded(i, on) },
-        onOnly = { i -> f.only(i) })
+        onOnly = { i -> f.only(i) },
+        saving = f.saving)
     if (hub) HubDialog(onDismiss = { hub = false }) { reason -> hub = false; model.markHub(reason) }
 }
 
 /**
  * One photo: the editor at the top (it never scrolls with the page: MarkEditor), the marking tools under it, and under
  * those a panel that scrolls with the size, the photos of the parcel and the hub link; the buttons stay at the bottom.
+ * The photo is drawn as big as fits while the panel keeps room for the size (ShotLayout), so on a small phone such as the
+ * DT50 the size is still readable under the tools; "Perbesar" opens the photo over the whole screen for careful marking.
  */
 @Composable
 internal fun PhotoShotView(
     shot: PhotoShotUi, shots: List<PhotoShotUi>, combined: PhotoResult?, subtitle: String, divisor: Int, scaleSource: String?,
     actions: PickActions, onBack: () -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit, onRetake: () -> Unit,
     onUse: () -> Unit, onHub: () -> Unit, onRemove: (Int) -> Unit = {}, onInclude: (Int, Boolean) -> Unit = { _, _ -> }, onOnly: (Int) -> Unit = {},
-    initialMode: MarkMode = MarkMode.PICK,
+    initialMode: MarkMode = MarkMode.PICK, saving: Boolean = false,
 ) {
     var mode by remember(shot.index) { mutableStateOf(if (shot.box != null && initialMode == MarkMode.PICK) MarkMode.BOX else initialMode) }
     var deleting by remember { mutableStateOf<Int?>(null) }
+    var enlarged by remember(shot.index) { mutableStateOf(false) }
     val index = shot.index
     val counted = shots.filter { it.included && it.result != null }
+    val aspect = shot.picture.width.toFloat() / shot.picture.height
+    val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val avail = maxHeight
-        val availW = maxWidth
-        Column(Modifier.fillMaxSize()) {
-            TopBar("Ukur paket", subtitle, onBack = onBack)
-            val aspect = shot.picture.width.toFloat() / shot.picture.height
-            val h = min((availW.value - 32) / aspect, avail.value * 0.46f).dp
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                MarkEditor(shot, mode, actions, Modifier.size((h.value * aspect).dp, h))
-            }
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                MarkToolbar(mode, { mode = it }, actions.canUndo(index), { actions.undo(index) }, shot.picked, { actions.pick(index, Prompt()) })
-            }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when {
-                    shot.stage != null -> ProcessSteps(shot.stage, picked = shot.picked)
-                    shot.error != null -> Banner(shot.error, C.redL, C.red, "error")
-                    shot.draft -> Banner("Lepas jari untuk mengukur ulang dengan kotak ini.", C.brandL, C.brandD, "crop_free")
-                    shot.mask == null -> T(if (mode == MarkMode.BOX) "Tarik kotak di sekeliling paket." else "Ketuk paketnya di foto.", 14.sp, FontWeight.SemiBold)
+        // a short screen (DT50: 648 dp between the bars): the tools on one line, their hint in the panel
+        val compact = maxHeight < 720.dp
+        ShotLayout(aspect,
+            top = { TopBar("Ukur paket", subtitle, onBack = onBack) },
+            editor = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxHeight().aspectRatio(aspect, matchHeightConstraintsFirst = true)) {
+                        // one editor at a time: the full-screen one has the photo while it is open
+                        if (!enlarged) MarkEditor(shot, mode, actions, Modifier.fillMaxSize())
+                        else Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Color.Black))
+                        EnlargeButton(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { enlarged = true }
+                    }
                 }
-                if (shot.edge) Banner("Paket menyentuh tepi foto: mungkin terpotong, ukuran bisa kurang. Ulangi foto dengan seluruh paket terlihat.", C.amberL, C.amber, "warning")
-                if (combined != null) ResultCard(combined, counted.map { s -> shots.indexOf(s) + 1 to s.result!! }, shots.count { it.result != null }, divisor, scaleSource)
-                if (shots.size > 1 || combined != null) PhotoList(shots, index, onOpen, onAdd, onInclude, onOnly, onDelete = { deleting = it })
-                TextButton(onClick = onHub) { T("Paket tidak bisa diukur? Tandai Ukur di Hub", 13.sp, color = C.t2) }
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // a size from blurred photos only is not used: its distance is not known
-                if (combined != null) PrimaryButton(if (combined.blurred()) "Foto buram: ulangi foto" else "Pakai ukuran ini",
-                    if (combined.blurred()) "refresh" else "arrow_forward", Modifier.fillMaxWidth()) { if (combined.blurred()) onRetake() else onUse() }
-                else if (shots.any { it.result != null }) Banner("Belum ada foto yang dicentang: centang foto yang ukurannya sesuai.", C.amberL, C.amber, "warning")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmallAction("Ulangi foto", "refresh", Modifier.weight(1f)) { onRetake() }
-                    SmallAction("Tambah foto", "add", Modifier.weight(1f)) { onAdd() }
+            },
+            tools = {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 8.dp)) {
+                    MarkToolbar(mode, { mode = it }, actions.canUndo(index), { actions.undo(index) }, shot.picked, { actions.pick(index, Prompt()) },
+                        compact = compact)
                 }
-            }
-        }
+            },
+            panel = {
+                Column(Modifier.fillMaxSize().scrollHint(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (compact) MarkHint(mode)
+                    when {
+                        shot.stage != null -> ProcessSteps(shot.stage, picked = shot.picked)
+                        shot.error != null -> Banner(shot.error, C.redL, C.red, "error")
+                        shot.draft -> Banner("Lepas jari untuk mengukur ulang dengan kotak ini.", C.brandL, C.brandD, "crop_free")
+                        shot.mask == null -> T(if (mode == MarkMode.BOX) "Tarik kotak di sekeliling paket." else "Ketuk paketnya di foto.", 14.sp, FontWeight.SemiBold)
+                    }
+                    if (shot.edge) Banner("Paket menyentuh tepi foto: mungkin terpotong, ukuran bisa kurang. Ulangi foto dengan seluruh paket terlihat.", C.amberL, C.amber, "warning")
+                    if (combined != null) ResultCard(combined, counted.map { s -> shots.indexOf(s) + 1 to s.result!! }, shots.count { it.result != null }, divisor, scaleSource)
+                    if (shots.size > 1 || combined != null) PhotoList(shots, index, onOpen, onAdd, onInclude, onOnly, onDelete = { deleting = it })
+                    TextButton(onClick = onHub) { T("Paket tidak bisa diukur? Tandai Ukur di Hub", 13.sp, color = C.t2) }
+                }
+            },
+            bottom = { ShotActions(combined, shots.any { it.result != null }, saving, onRetake, onAdd, onUse) })
+    }
+    if (enlarged) Dialog(onDismissRequest = { enlarged = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        MarkFullScreen(shot, combined, mode, { mode = it }, actions) { enlarged = false }
     }
     deleting?.let { i ->
         val n = shots.indexOfFirst { it.index == i } + 1
@@ -272,12 +299,98 @@ internal fun PhotoShotView(
     }
 }
 
+/**
+ * The photo screen's parts, top to bottom. The bar, the tools and the buttons take what they need; the photo then takes
+ * as much as fits (the full width, at most 46 % of the height) but leaves the panel under it at least [MIN_PANEL], and
+ * the panel gets the rest. A fixed share of the height (the old way) left the DT50's panel 34 dp: one line of the size.
+ */
 @Composable
-private fun SmallAction(text: String, icon: String, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier.height(48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.5.dp, C.line),
-        contentPadding = PaddingValues(horizontal = 6.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)) {
-        Sym(icon, 20.dp, C.ink); Spacer(Modifier.width(4.dp))
-        T(text, 14.sp, FontWeight.SemiBold, C.ink, maxLines = 1)
+private fun ShotLayout(aspect: Float, top: @Composable () -> Unit, editor: @Composable () -> Unit, tools: @Composable () -> Unit,
+                       panel: @Composable () -> Unit, bottom: @Composable () -> Unit) {
+    Layout(contents = listOf(top, editor, tools, panel, bottom)) { m, c ->
+        val w = c.maxWidth
+        val h = if (c.hasBoundedHeight) c.maxHeight else 892.dp.roundToPx()
+        val loose = Constraints(maxWidth = w, maxHeight = h)
+        val t = m[0].map { it.measure(loose) }
+        val tb = m[2].map { it.measure(loose) }
+        val b = m[4].map { it.measure(loose) }
+        val rest = (h - (t + tb + b).sumOf { it.height }).coerceAtLeast(0)
+        val most = min(((w - 32.dp.toPx()) / aspect).toInt(), (h * 0.46f).toInt())
+        val ed = min(most, max(rest - MIN_PANEL.roundToPx(), min(MIN_EDITOR.roundToPx(), rest / 2))).coerceAtLeast(0)
+        val e = m[1].map { it.measure(Constraints.fixed(w, ed)) }
+        val p = m[3].map { it.measure(Constraints.fixed(w, rest - ed)) }
+        layout(w, h) {
+            var y = 0
+            for (part in listOf(t, e, tb, p, b)) part.forEach { it.place(0, y); y += it.height }
+        }
+    }
+}
+
+private val MIN_PANEL = 176.dp
+private val MIN_EDITOR = 180.dp
+
+/** The buttons under the panel. With a size: Ulangi and Tambah as small tiles beside the main button, all on one line. */
+@Composable
+private fun ShotActions(combined: PhotoResult?, anyMeasured: Boolean, saving: Boolean, onRetake: () -> Unit, onAdd: () -> Unit, onUse: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(C.bg).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            // a size from blurred photos only is not used: its distance is not known
+            combined != null && combined.blurred() -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TileAction("Tambah", "add", Modifier.width(72.dp)) { onAdd() }
+                PrimaryButton("Foto buram: ulangi foto", "refresh", Modifier.weight(1f), short = "Ulangi foto") { onRetake() }
+            }
+            combined != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TileAction("Ulangi", "refresh", Modifier.width(64.dp), enabled = !saving) { onRetake() }
+                TileAction("Tambah", "add", Modifier.width(64.dp), enabled = !saving) { onAdd() }
+                PrimaryButton(if (saving) "Menyimpan…" else "Pakai ukuran ini", if (saving) "timer" else "arrow_forward", Modifier.weight(1f),
+                    enabled = !saving, short = if (saving) null else "Pakai ukuran") { onUse() }
+            }
+            else -> {
+                if (anyMeasured) Banner("Belum ada foto yang dicentang: centang foto yang ukurannya sesuai.", C.amberL, C.amber, "warning")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SmallAction("Ulangi foto", "refresh", Modifier.weight(1f), short = "Ulangi") { onRetake() }
+                    SmallAction("Tambah foto", "add", Modifier.weight(1f), short = "Tambah") { onAdd() }
+                }
+            }
+        }
+    }
+}
+
+/** The round button on the photo that opens it over the whole screen. */
+@Composable
+private fun EnlargeButton(modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(50)).background(C.glass).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Sym("open_in_full", 16.dp, Color.White)
+        T("Perbesar", 12.sp, FontWeight.SemiBold, Color.White, maxLines = 1)
+    }
+}
+
+/**
+ * The photo over the whole screen, for careful marking on a small phone: the same photo, tools and Urungkan as the
+ * screen under it (every change is the photo's own), the size or the step under the tools, Selesai to go back.
+ */
+@Composable
+internal fun MarkFullScreen(shot: PhotoShotUi, combined: PhotoResult?, mode: MarkMode, onMode: (MarkMode) -> Unit, actions: PickActions, onClose: () -> Unit) {
+    val aspect = shot.picture.width.toFloat() / shot.picture.height
+    Column(Modifier.fillMaxSize().background(C.bg).safeDrawingPadding()) {
+        TopBar("Tandai paket", "Foto ${shot.index + 1} · cubit untuk zoom", onBack = onClose)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().wrapContentSize().aspectRatio(aspect)) { MarkEditor(shot, mode, actions, Modifier.fillMaxSize()) }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MarkToolbar(mode, onMode, actions.canUndo(shot.index), { actions.undo(shot.index) }, shot.picked, { actions.pick(shot.index, Prompt()) })
+            Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                val r = shot.result ?: combined
+                when {
+                    shot.stage != null -> T(shot.stage, 13.sp, FontWeight.SemiBold, C.brandD, maxLines = 1)
+                    shot.error != null -> T(shot.error, 13.sp, FontWeight.SemiBold, C.red, maxLines = 2)
+                    r != null && !r.blurred() -> FitT("Foto ini: ${r.lengthCm.cm()} × ${r.widthCm.cm()} × ${r.heightCm.cm()} cm", 15.sp, FontWeight.SemiBold, min = 12.sp)
+                    else -> T(if (mode == MarkMode.BOX) "Tarik kotak di sekeliling paket." else "Ketuk paketnya di foto.", 13.sp, color = C.t2, maxLines = 1)
+                }
+            }
+            PrimaryButton("Selesai", "check", Modifier.fillMaxWidth()) { onClose() }
+        }
     }
 }
 
@@ -288,6 +401,7 @@ private fun ready(live: PhotoCamera.Live?) = live?.downDeg?.let { it in 25f..72f
  * The three things a good photo needs, as checks that turn green, and the one thing to do next: the angle, a still phone,
  * the marker in view and big enough. The marker is not required (the photo works without it) but is asked for.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Readiness(live: PhotoCamera.Live?, marker: LiveMarkerState?, modifier: Modifier) {
     val d = live?.downDeg
@@ -307,7 +421,8 @@ private fun Readiness(live: PhotoCamera.Live?, marker: LiveMarkerState?, modifie
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (all) C.greenL else Color.White)
         .border(1.dp, if (all) C.green.copy(alpha = 0.5f) else C.line, RoundedCornerShape(14.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // onto a second line with a big font instead of cutting the last check
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ReadyCheck(if (d != null) "Sudut ${d.toInt()}°" else "Sudut", angleOk)
             ReadyCheck("HP diam", still)
             ReadyCheck(if (marker?.id != null) "Marker ${MarkerSheet.of(marker.id)?.label ?: ""}" else "Marker", mk)
@@ -335,16 +450,17 @@ private fun ProcessSteps(stage: String, picked: Boolean) {
     val t = loopClock(1000, still = 1f)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, C.line, RoundedCornerShape(14.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             listOf("Baca foto", "Potong paket", "Hitung ukuran").forEachIndexed { i, label ->
                 val done = i < idx; val on = i == idx
+                // a label may take two lines on a narrow phone ("Potong / paket") instead of being cut
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(22.dp).clip(CircleShape).background(when { done -> C.green; on -> C.brand.copy(alpha = 0.55f + 0.45f * t); else -> C.line }),
                         contentAlignment = Alignment.Center) {
                         if (done) Sym("check", 15.dp, Color.White) else T("${i + 1}", 11.sp, FontWeight.Bold, if (on) Color.White else C.t3)
                     }
                     T(label, 12.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) C.brandD else if (done) C.ink else C.t3,
-                        modifier = Modifier.padding(start = 5.dp), maxLines = 1)
+                        modifier = Modifier.padding(start = 5.dp), maxLines = 2, lineHeight = 14.sp)
                 }
             }
         }
@@ -380,8 +496,8 @@ private fun ShotStrip(shots: List<PhotoShotUi>, current: Int?, onOpen: (Int) -> 
             Column(Modifier.width(66.dp).clip(RoundedCornerShape(10.dp)).border(if (s.index == current) 2.dp else 1.dp, if (s.index == current) C.brand else C.line, RoundedCornerShape(10.dp))
                 .background(Color.White).clickable { onOpen(s.index) }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(s.picture.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
-                T(s.result?.let { "${it.lengthCm.cm()}×${it.widthCm.cm()}×${it.heightCm.cm()}" } ?: if (s.error != null) "gagal" else "…",
-                    10.sp, FontWeight.SemiBold, if (s.error != null) C.red else C.t2, maxLines = 1)
+                FitT(s.result?.let { "${it.lengthCm.cm()}×${it.widthCm.cm()}×${it.heightCm.cm()}" } ?: if (s.error != null) "gagal" else "…",
+                    10.sp, FontWeight.SemiBold, if (s.error != null) C.red else C.t2, min = 7.sp)
             }
         }
         if (onAdd != null) Column(Modifier.width(66.dp).aspectRatio(0.62f).clip(RoundedCornerShape(10.dp)).border(1.dp, C.line, RoundedCornerShape(10.dp))
@@ -519,7 +635,7 @@ private fun HubDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     AlertDialog(onDismissRequest = onDismiss,
         title = { T("Tandai Ukur di Hub", 18.sp, FontWeight.SemiBold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T("Paket disimpan tanpa ukuran, dengan foto, waktu, dan lokasi. Hub yang mengukur.", 13.sp, color = C.t2)
                 reasons.forEach { r ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(1.dp, C.line, RoundedCornerShape(10.dp)).clickable { onPick(r) }.padding(12.dp)) {

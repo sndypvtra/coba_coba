@@ -8,3 +8,6 @@ local.properties
 app/screenshots/
 ukuraja/screenshots/
 hs_err_pid*.log
+keystore.properties
+*.jks
+*.keystore

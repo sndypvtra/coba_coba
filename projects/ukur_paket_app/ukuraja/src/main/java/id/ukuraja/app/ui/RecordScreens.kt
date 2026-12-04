@@ -66,15 +66,16 @@ fun WeightScreen(model: AppModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopBar("Berat paket", d.resi, onBack = { model.back() })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).panelScroll().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Photo(r.evidence, Modifier.size(58.dp, 80.dp).clip(RoundedCornerShape(10.dp)), sample = 4)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        T("${r.lengthCm.cm()} × ${r.widthCm.cm()} × ${r.heightCm.cm()} cm", 18.sp, FontWeight.Bold)
+                    // the status under the size, so the size has the card's whole width
+                    Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        FitT("${r.lengthCm.cm()} × ${r.widthCm.cm()} × ${r.heightCm.cm()} cm", 18.sp, FontWeight.Bold, min = 12.sp)
                         T("Volume ${(r.lengthCm * r.widthCm * r.heightCm / 1000).id()} L · ${r.scaleSource}", 12.5.sp, color = C.t2)
+                        if (r.status == Status.OK) Chip("Akurat", Tone.OK, "check_circle") else Chip("Perlu Dicek", Tone.WARN, "warning")
                     }
-                    if (r.status == Status.OK) Chip("Akurat", Tone.OK, "check_circle") else Chip("Perlu Dicek", Tone.WARN, "warning")
                 }
             }
             T("Berat Aktual (kg)", 13.sp, FontWeight.SemiBold, C.t2)
@@ -111,7 +112,7 @@ fun SavedScreen(model: AppModel, activity: Activity, id: String) {
     if (m == null) { LaunchedEffect(Unit) { model.home() }; return }
     val today = ms.count { SimpleDateFormat("yyyyMMdd", Locale.US).let { f -> f.format(Date(it.createdAt)) == f.format(Date()) } }
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).panelScroll().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(64.dp).clip(CircleShape).background(C.green), contentAlignment = Alignment.Center) { Sym("check", 40.dp, Color.White, filled = true) }
                 Spacer(Modifier.height(12.dp))
@@ -171,12 +172,16 @@ fun HistoryScreen(model: AppModel, activity: Activity) {
                 Card(onClick = { model.go(Screen.Detail(m.id)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Photo(m.photo, Modifier.size(48.dp, 64.dp).clip(RoundedCornerShape(8.dp)), sample = 4)
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            T(m.resi, 14.sp, FontWeight.SemiBold)
+                        // the resi on the card's whole width (it must be read in full), the status at the end of the last line
+                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FitT(m.resi, 15.sp, FontWeight.SemiBold, min = 11.sp)
                             T(if (m.atHub) m.dims() else m.dims() + " · ${m.chargedKg.id(2)} kg", 12.5.sp, color = C.t2)
-                            T(SimpleDateFormat("d MMM, HH:mm", ID_LOCALE).format(Date(m.createdAt)) + (m.scaleSource?.let { " · $it" } ?: ""), 11.5.sp, color = C.t3, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                T(SimpleDateFormat("d MMM, HH:mm", ID_LOCALE).format(Date(m.createdAt)) + (m.scaleSource?.let { " · $it" } ?: ""), 11.5.sp, color = C.t3,
+                                    maxLines = 1, modifier = Modifier.weight(1f).padding(end = 6.dp))
+                                StatusChip(m)
+                            }
                         }
-                        StatusChip(m)
                     }
                 }
             }
@@ -200,10 +205,10 @@ fun DetailScreen(model: AppModel, activity: Activity, id: String) {
                 model.shareFile(activity, "application/zip", "Bagikan ${m.resi}") { Export.writeZip(listOf(m), model.cacheFile("ukuraja_${m.resi.replace(Regex("[^A-Za-z0-9_-]"), "_")}.zip")) }
             }, contentAlignment = Alignment.Center) { Sym("share", 22.dp, C.ink) }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).panelScroll().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Photo(m.photo, Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(16.dp)), sample = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { StatusChip(m); if (!m.atHub) Chip("Skor ${m.confidence}", Tone.GREY) }
-            T(m.dims(), 28.sp, FontWeight.Bold)
+            FitT(m.dims(), 28.sp, FontWeight.Bold, min = 18.sp)
             Card {
                 if (!m.atHub) {
                     WRow("Volume", "${m.volumeL.id()} L")

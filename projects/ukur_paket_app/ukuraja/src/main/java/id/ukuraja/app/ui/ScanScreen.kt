@@ -146,7 +146,7 @@ internal fun ResiChoiceList(choices: List<Choice>, rule: ResiRule?, onPick: (Str
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.5.dp, if (c.fits) C.green else C.line, RoundedCornerShape(12.dp))
                 .clickable { onPick(c.value) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    T(c.value, 16.sp, FontWeight.Bold, maxLines = 1)
+                    FitT(c.value, 16.sp, FontWeight.Bold, min = 11.sp)
                     T(ResiReader.formatName(c.format) + " · " + (if (c.fits) "cocok format resi" else (c.why ?: "bukan format resi")), 12.sp,
                         color = if (c.fits) C.green else C.amber)
                 }
@@ -164,7 +164,7 @@ internal fun ResiChoiceList(choices: List<Choice>, rule: ResiRule?, onPick: (Str
 internal fun ResiChoiceDialog(choices: List<Choice>, rule: ResiRule?, onPick: (String) -> Unit, onRescan: () -> Unit) {
     AlertDialog(onDismissRequest = onRescan,
         title = { T("Pilih nomor resi", 18.sp, FontWeight.SemiBold) },
-        text = { ResiChoiceList(choices, rule, onPick) },
+        text = { Box(Modifier.verticalScroll(rememberScrollState())) { ResiChoiceList(choices, rule, onPick) } },
         confirmButton = { TextButton(onClick = onRescan) { T("Scan ulang", weight = FontWeight.SemiBold, color = C.brand) } })
 }
 
@@ -193,7 +193,7 @@ internal fun ScanChrome(step: ScanStep, ready: Boolean, hasTorch: Boolean, torch
                 Sym(if (torch) "flashlight_on" else "flashlight_off", 22.dp, if (torch) C.onYellow else C.ink, filled = torch)
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).panelScroll().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
                 T("Arahkan kotak ke barcode resi", 17.sp, FontWeight.Bold)
                 T("Hanya barcode di dalam kotak yang dibaca. Barcode pesanan dan QR di luar kotak tidak terbaca.", 12.5.sp, color = C.t2)

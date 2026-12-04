@@ -1,5 +1,6 @@
 package id.ukuraja.app.ui
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -67,7 +68,7 @@ fun App(model: AppModel, activity: Activity) {
                 title = { T("Bukan format resi?", 18.sp, FontWeight.SemiBold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        T(code, 18.sp, FontWeight.Bold)
+                        FitT(code, 18.sp, FontWeight.Bold, min = 12.sp)
                         T("Nomor ini ${rule?.why(code) ?: "tidak cocok format resi"}. Bisa jadi nomor pesanan atau kode lain di label. " +
                             "Scan barcode resi, atau pakai nomor ini kalau memang resinya.", 13.sp, color = C.t2)
                     }
@@ -86,11 +87,17 @@ fun App(model: AppModel, activity: Activity) {
 /** The camera (and, optionally, location) permission first; the screen itself once the camera is allowed. */
 @Composable
 fun CameraPermission(model: AppModel, activity: Activity, content: @Composable () -> Unit) {
-    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    fun allowed() = ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var granted by remember { mutableStateOf(allowed()) }
+    // after "Jangan tanya lagi" Android shows no dialog: the button then opens the app's settings page instead
+    var blocked by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         granted = r[Manifest.permission.CAMERA] == true || granted
+        blocked = !granted && !activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
         model.locator.refresh()
     }
+    // back from the settings page with the camera allowed: the screen opens without another tap
+    LifecycleResumeEffect(Unit) { if (!granted && allowed()) granted = true; onPauseOrDispose {} }
     val perms = arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     LaunchedEffect(Unit) { if (!granted || !model.locator.allowed()) ask.launch(perms) }
     if (!granted) {
@@ -98,7 +105,13 @@ fun CameraPermission(model: AppModel, activity: Activity, content: @Composable (
             TopBar("Izin kamera", onBack = { model.back() })
             T("UkurAja memakai kamera untuk scan resi dan mengukur paket. Foto diproses di HP ini dan tidak dikirim ke mana pun. " +
                 "Lokasi (boleh ditolak) dicatat bersama hasil ukur sebagai bukti tempat pengukuran.", 15.sp, color = C.t2)
-            PrimaryButton("Izinkan kamera", "photo_camera", Modifier.fillMaxWidth()) { ask.launch(perms) }
+            if (blocked) T("Izin kamera ditolak permanen. Buka Pengaturan aplikasi → Izin → Kamera → Izinkan.", 14.sp, FontWeight.SemiBold, C.amber)
+            PrimaryButton(if (blocked) "Buka pengaturan aplikasi" else "Izinkan kamera", if (blocked) "settings" else "photo_camera", Modifier.fillMaxWidth()) {
+                if (blocked) runCatching {
+                    activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", activity.packageName, null)))
+                } else ask.launch(perms)
+            }
         }
         return
     }

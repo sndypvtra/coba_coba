@@ -12,8 +12,9 @@ fit, focus sweep). On top of that engine sits a **printed ArUco marker**. The ma
 which is the one number the photo mode had to guess. With a marker in the photo, the size is right without any
 calibration.
 
-Test APK: `../release/UkurAja-1.0.0.apk` (74 MB, app id `id.ukuraja.app`, version 1.0.0 build 6, arm64-v8a + armeabi-v7a, minSdk 26). It is
-signed with the debug key: install it directly, and use your own key for Play. Marker sheets: `../marker/UkurAja_marker_A4.pdf` and
+Test APK: `../release/UkurAja-1.0.0.apk` (app id `id.ukuraja.app`, version 1.0.0 build 7, arm64-v8a + armeabi-v7a, minSdk 26). From build 7
+it is signed with a release key kept outside git (see Build). Builds 1–6 were signed with a debug key that is gone, so build 7 does not
+install over them: export the data first (Pengaturan → Ekspor), uninstall the old app once, then install. Later builds install over build 7. Marker sheets: `../marker/UkurAja_marker_A4.pdf` and
 `UkurAja_marker_A3.pdf`; the app carries both and prints them through Android's print dialog.
 
 | Beranda | Scan resi | Resi terbaca | Bukan format resi | Pilih nomor | Kamera: siap foto | Kamera: belum siap | Proses | Hasil dengan marker | Hasil tanpa marker |
@@ -48,6 +49,27 @@ the result is 40,0 × 30,0 × 20,0 cm (Akurat, score 100). Without it the result
 | **Ekspor Excel** | Pengaturan → **Ekspor Excel (XLSX)**, for **Hari ini / 7 hari terakhir / 30 hari terakhir / Semua data** (each with its count; an empty one cannot be picked). One `.xlsx` file, shared like the others, with four sheets:<br>**Ringkasan**: the period, petugas, the time of export, the app and phone, the divisor; counts per status with shares; marker use; total weights (aktual, volumetrik, tagih); a table per day with totals.<br>**Data Ukur**: one row per parcel, under group bands. Identitas: no, resi, tanggal, jam, petugas. Ukuran: P, L, T, volume. Berat: aktual, pembagi, volumetrik, **tagih**, dasar tagih. Kualitas: status in colour, skor, sumber skala, tinggi kamera, jumlah foto, catatan. Lokasi: lat, lon, akurasi, a **Buka peta** link to Google Maps. Bukti: **the evidence photo in the cell** (at most 200 × 192 px, twice the cell, so it stays sharp when zoomed in).<br>**Ukur di Hub**: the hub's list with the reason and photo.<br>**Keterangan**: what every column and status means.<br>The header is frozen with a filter, and resi and Petugas stay in view. The resi is text, so a long numeric resi never turns into 8,07E+14. Numbers and dates are real numbers and dates. Every sheet prints one page wide, the data in landscape with its header on every page. The file is written by the app itself (`data/Xlsx.kt`, `data/Report.kt`): no spreadsheet library, so the APK does not grow. Sample: `docs/contoh_laporan.xlsx`, from the screenshots' records. |
 | **Ekspor** | **CSV** (semicolon-separated with decimal commas, UTF-8 with BOM, so Excel and Sheets open it as columns). **ZIP**: the CSV plus every evidence photo, `foto/<resi>_<time>.jpg`, named in the CSV. **Data foto untuk analisis (ZIP)**: the raw photo sessions for a PC: photos, masks, depth maps, `shot_N.json` with the markers' corners. |
 | **Pengaturan** | Operator name and volumetric divisor. The printed marker sides as measured with a ruler (a printer that shrinks the page is corrected here). Print or share the sheets. Learning from marker photos on/off, and reset. The **format nomor resi**. **Diagnostik**: how often the app stopped by itself, free storage, and the log to share. |
+
+**Build 7 (still 1.0.0)**: every screen fits the DT50 (360 × 648 dp between the bars), also with Android's large font.
+
+| Problem in the field | Cause | Build 7 |
+|---|---|---|
+| On the DT50 the size under the photo was a strip one line high that had to be scrolled | The photo took a fixed 46 % of the height, and the tools and two rows of buttons were fixed too: on 648 dp the panel with the size was left 34 dp | `ShotLayout` measures the bar, the tools and the buttons first, then gives the photo what fits while the panel keeps at least 176 dp: the size, its status and the volumetric weight show without scrolling. On a short screen the tools go on one line (their hint moves into the panel), and Ulangi / Tambah become small tiles beside **Pakai ukuran ini** (one row of buttons instead of two). **Perbesar** on the photo opens it over the whole screen for careful marking (same photo, tools and Urungkan). |
+| A panel that scrolls did not look like it | No sign of more below | `scrollHint`: a thin bar at the side and the last line fading out while there is more, on every scrolling panel (photo, scan, weight, saved, detail, settings, guide) |
+| With the large font, words were cut mid-letter: a resi in Riwayat broken over two lines, the second barcode in "Pilih nomor resi" cut (5872000000123456…), the size on Berat paket broken, "Tamb…", "Potong pa…", the camera's Marker check cut, the Awalan field's label in two lines | Fixed sizes and one-line texts with no plan for less room | Numbers that must be read whole (resi, sizes) shrink to fit one line (`FitT`); a button's text drops its icon, then uses its short form (`ButtonLabel`); the camera checks wrap to a second line; the step labels take two lines; the resi fields stack on a narrow phone; any text that is still cut ends with "…" |
+| Thumbnails hid the camera picture when taking a second photo | The strip of photos sat under the preview | On a short screen the strip is left out ("Kembali ke hasil (2 foto)" shows them) |
+| Two quick taps on Pakai ukuran ini decoded the full photo twice and wrote the evidence file twice at once | No guard | The button shows **Menyimpan…** and ignores taps until done |
+| After "Jangan tanya lagi" the camera permission button did nothing | Android shows no dialog then | The button opens the app's settings page; back from there with the camera allowed, the screen opens by itself |
+| Typing a resi needed a tap in the field first | No focus | The keyboard opens at once and its Done key takes the number |
+
+Tested in `SmallScreenLayoutTest` on 360 × 648 dp at the normal and the large (130 %) font: the size, its status, Pakai ukuran ini,
+Ulangi, Tambah, Urungkan, Kotak and Perbesar are on the screen whole (not clipped by the panel, not cut with "…", one line); the camera
+with two photos shows Ambil foto and Kembali ke hasil whole. `SmallScreenTest` and `SmallScreenBigFontTest` draw every screen at that
+size (`screenshots/kecil/`, `screenshots/kecil_font130/`). Not yet tried on the DT50 itself.
+
+| DT50: hasil | DT50, font besar | DT50: Perbesar | DT50: foto berikutnya | DT50, font besar: Riwayat | DT50, font besar: Pilih nomor |
+|---|---|---|---|---|---|
+| ![](docs/dt50_05_hasil.png) | ![](docs/dt50_font130_05_hasil.png) | ![](docs/dt50_05h_tandai_layar_penuh.png) | ![](docs/dt50_04b_kamera_foto_ketiga.png) | ![](docs/dt50_font130_09_riwayat.png) | ![](docs/dt50_font130_01f_scan_pilih_nomor.png) |
 
 **Build 6 (still 1.0.0)**: marking that can put a part cut-out right, and a scanner that reads only one barcode.
 
@@ -172,7 +194,10 @@ marker's corners.
 
 ```bash
 ./gradlew :ukuraja:assembleRelease     # ukuraja/build/outputs/apk/release/ukuraja-release.apk
-./gradlew :ukuraja:testDebugUnitTest   # flow, scanner, export, Excel report and screenshot tests (screenshots into ukuraja/screenshots/)
+# signed with the key named in keystore.properties at the project root (storeFile, storePassword, keyAlias, keyPassword),
+# or in the file UKURAJA_KEYSTORE_PROPERTIES points to; without it the release is signed with the debug key.
+# Keep the keystore and its password: an update must be signed with the same key to install over the app.
+./gradlew :ukuraja:testDebugUnitTest   # flow, scanner, export, Excel report, small-screen layout and screenshot tests (screenshots into ukuraja/screenshots/)
 ./gradlew :core:testDebugUnitTest      # the engine's marker tests
 python tools/marker/make_marker_pdf.py marker   # the sheets (reportlab), also copied into ukuraja/src/main/assets/marker/
 ```

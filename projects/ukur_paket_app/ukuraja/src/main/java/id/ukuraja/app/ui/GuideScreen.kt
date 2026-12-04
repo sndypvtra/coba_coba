@@ -1,5 +1,6 @@
 package id.ukuraja.app.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -130,8 +131,8 @@ private fun StepBar(current: Int, onPick: (Int) -> Unit) {
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth()) {
             STEPS.forEachIndexed { i, st ->
-                T(st.short, 10.5.sp, if (i == current) FontWeight.SemiBold else FontWeight.Normal, if (i == current) C.brandD else C.t3,
-                    modifier = Modifier.weight(1f), maxLines = 1)
+                FitT(st.short, 10.5.sp, if (i == current) FontWeight.SemiBold else FontWeight.Normal, if (i == current) C.brandD else C.t3,
+                    modifier = Modifier.weight(1f), min = 8.sp)
             }
         }
     }
@@ -140,14 +141,17 @@ private fun StepBar(current: Int, onPick: (Int) -> Unit) {
 @Composable
 private fun GuidePage(page: Int, s: Settings, model: AppModel, activity: Activity, showWrong: Boolean) {
     val st = STEPS[page]
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // the picture smaller on a short screen (DT50), so the step's text starts above the buttons
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val artH = (maxHeight * 0.42f).coerceIn(170.dp, 230.dp)
+    Column(Modifier.fillMaxSize().panelScroll().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         var a3 by remember { mutableStateOf(false) }
         var wrong by remember { mutableStateOf(showWrong) }
         var which by remember { mutableIntStateOf(0) }
         val place = st.kind == GuideKind.PLACE
         if (place && wrong && !LocalStill.current) LaunchedEffect(Unit) { while (true) { delay(2600); which = (which + 1) % WRONG.size } }
         Card(padding = 0.dp) {
-            val art = Modifier.fillMaxWidth().height(230.dp)
+            val art = Modifier.fillMaxWidth().height(artH)
             Box(art.clickable(enabled = place && wrong) { which = (which + 1) % WRONG.size }) {
                 when (st.kind) {
                     GuideKind.PRINT -> ArtPrint(art, a3)
@@ -199,6 +203,7 @@ private fun GuidePage(page: Int, s: Settings, model: AppModel, activity: Activit
             T("Tanpa marker, UkurAja tetap mengukur dengan AI, tapi hasilnya lebih sering Perlu Dicek.", 13.sp, color = C.onYellow, modifier = Modifier.padding(start = 10.dp))
         }
         Spacer(Modifier.height(4.dp))
+    }
     }
 }
 

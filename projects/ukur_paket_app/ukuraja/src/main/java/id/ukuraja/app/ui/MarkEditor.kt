@@ -13,9 +13,12 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +48,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +84,7 @@ private sealed class Grab {
  * cut-out follows it (PickActions.preview) and a loupe shows the corner under the finger; the size is measured when
  * the finger lifts. Every change can be taken back (Urungkan).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MarkEditor(shot: PhotoShotUi, mode: MarkMode, actions: PickActions, modifier: Modifier, onInteracting: (Boolean) -> Unit = {}) {
     val pic = shot.picture
@@ -227,12 +232,18 @@ internal fun MarkEditor(shot: PhotoShotUi, mode: MarkMode, actions: PickActions,
             box?.let { b -> boxWithHandles(toView(b[0], b[1]), toView(b[2], b[3]), handles = mode == MarkMode.BOX) }
             loupe?.let { p -> loupe(pic, shot.tint, p, box, kPic, scale, offset) }
         }
-        Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip("Foto ${shot.index + 1} · ${shot.downDeg.toInt()}°", Tone.GREY, "photo_camera")
-            if (shot.markers.isNotEmpty()) Chip("Marker ${shot.markers.joinToString("+") { MarkerSheet.of(it.id)?.label ?: "?" }}", Tone.ACCENT, "qr_code_2")
+        // wrapped onto more lines on a narrow photo instead of running off its edge
+        // a narrow photo (a short screen, a big font): the short words
+        val narrow = with(LocalDensity.current) { view.width.toDp() } < 200.dp
+        FlowRow(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(if (narrow) "${shot.downDeg.toInt()}°" else "Foto ${shot.index + 1} · ${shot.downDeg.toInt()}°", Tone.GREY, "photo_camera")
+            if (shot.markers.isNotEmpty()) Chip((if (narrow) "" else "Marker ") + shot.markers.joinToString("+") { MarkerSheet.of(it.id)?.label ?: "?" }, Tone.ACCENT, "qr_code_2")
             if (!shot.still) Chip("HP bergoyang", Tone.WARN, "warning")
         }
-        if (scale > 1.01f) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { Chip("${"%.1f".format(scale)}× · ketuk untuk 1×", Tone.GREY, "search") { scale = 1f; offset = Offset.Zero } }
+        // bottom left: the top holds the chips, the bottom right the Perbesar button
+        if (scale > 1.01f) Box(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
+            Chip(String.format(java.util.Locale.ROOT, "%.1f× · ketuk untuk 1×", scale).replace('.', ','), Tone.GREY, "search") { scale = 1f; offset = Offset.Zero }
+        }
     }
 }
 
@@ -301,20 +312,32 @@ private fun DrawScope.loupe(pic: android.graphics.Bitmap, tint: android.graphics
     drawCircle(Color.White, r, center, style = Stroke(3.dp.toPx()))
 }
 
-/** The modes as one switch, then Urungkan and Hapus pilihan; the mode's one-line instruction under them. */
+/**
+ * The modes as one switch, then Urungkan and Hapus pilihan; the mode's one-line instruction under them. [compact] (a
+ * short screen): all on one line, the instruction shown by the caller in its panel (MarkHint).
+ */
 @Composable
-internal fun MarkToolbar(mode: MarkMode, onMode: (MarkMode) -> Unit, canUndo: Boolean, onUndo: () -> Unit, canClear: Boolean, onClear: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9EDF2)).padding(3.dp)) {
+internal fun MarkToolbar(mode: MarkMode, onMode: (MarkMode) -> Unit, canUndo: Boolean, onUndo: () -> Unit, canClear: Boolean, onClear: () -> Unit,
+                         compact: Boolean = false) {
+    val modes = @Composable { m: Modifier ->
+        Row(m.clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9EDF2)).padding(3.dp)) {
             MarkMode.entries.forEach { mm ->
                 val on = mm == mode
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent)
-                    .clickable { onMode(mm) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Sym(mm.icon, 20.dp, if (on) C.brand else C.t2, filled = on)
-                    T(mm.label, 12.sp, FontWeight.SemiBold, if (on) C.brandD else C.t2, maxLines = 1)
+                Column(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent)
+                    .clickable { onMode(mm) }.padding(vertical = if (compact) 4.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Sym(mm.icon, if (compact) 18.dp else 20.dp, if (on) C.brand else C.t2, filled = on)
+                    FitT(mm.label, if (compact) 11.sp else 12.sp, FontWeight.SemiBold, if (on) C.brandD else C.t2, min = 8.sp)
                 }
             }
         }
+    }
+    if (compact) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        modes(Modifier.weight(1f))
+        ToolButton("Urungkan", "replay", canUndo, onUndo, width = 58.dp)
+        ToolButton("Hapus", "close", canClear, onClear, width = 52.dp)
+    } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        modes(Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(mode.hint, 12.sp, color = C.t2, modifier = Modifier.weight(1f), maxLines = 3)
             ToolButton("Urungkan", "replay", canUndo, onUndo)
@@ -323,12 +346,21 @@ internal fun MarkToolbar(mode: MarkMode, onMode: (MarkMode) -> Unit, canUndo: Bo
     }
 }
 
+/** The mode's instruction, where the compact toolbar has no room for it. */
 @Composable
-private fun ToolButton(text: String, icon: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.padding(start = 4.dp).size(width = 64.dp, height = 48.dp).clip(RoundedCornerShape(10.dp))
+internal fun MarkHint(mode: MarkMode) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Sym("info", 16.dp, C.t3)
+        T(mode.hint, 12.5.sp, color = C.t2, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+@Composable
+private fun ToolButton(text: String, icon: String, enabled: Boolean, onClick: () -> Unit, width: androidx.compose.ui.unit.Dp = 64.dp) {
+    Column(Modifier.padding(start = 4.dp).size(width = width, height = 48.dp).clip(RoundedCornerShape(10.dp))
         .border(1.dp, if (enabled) C.line else Color.Transparent, RoundedCornerShape(10.dp)).clickable(enabled = enabled, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Sym(icon, 18.dp, if (enabled) C.ink else C.line)
-        T(text, 11.sp, FontWeight.Medium, if (enabled) C.ink else C.line, maxLines = 1)
+        FitT(text, 11.sp, FontWeight.Medium, if (enabled) C.ink else C.line, min = 8.sp)
     }
 }

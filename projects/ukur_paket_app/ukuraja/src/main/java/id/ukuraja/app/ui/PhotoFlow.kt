@@ -121,6 +121,8 @@ class PhotoFlow(private val model: AppModel) : PickActions {
     /** The photo shown, or null for the camera. */
     var current by mutableStateOf<Int?>(null)
     var capturing by mutableStateOf(false)
+    /** "Pakai ukuran ini" is writing the evidence photo: a second tap is ignored (it decoded the full photo again and wrote the same file). */
+    var saving by mutableStateOf(false); private set
     var depthState by mutableStateOf(ModelState.LOADING); private set
 
     private val embeddings = java.util.concurrent.ConcurrentHashMap<Int, Embedding>()
@@ -185,7 +187,7 @@ class PhotoFlow(private val model: AppModel) : PickActions {
      * The photos of the parcel are no longer needed (its size is used, or the courier left): pictures, cut-outs,
      * embeddings and full-size luma are dropped from memory. The models stay loaded for the next parcel.
      */
-    fun release() { clearShots(); dir = null }
+    fun release() { clearShots(); dir = null; saving = false }
 
     private fun rec(index: Int, f: (ShotRecord) -> ShotRecord) { records[index]?.let { records[index] = f(it) } }
 
@@ -430,12 +432,15 @@ class PhotoFlow(private val model: AppModel) : PickActions {
 
     /** The combined size for the parcel being measured, with the evidence photo; on to the weight screen. */
     fun use() {
+        if (saving) return
         val r = combined ?: return
         val d = dir ?: return
         val used = counted
         val best = used.maxByOrNull { it.result!!.confidence } ?: return
         val res = best.result!!
+        saving = true
         model.launchSafe {
+          try {
             val ev = withContext(Dispatchers.IO) {
                 runCatching {
                     val full = BitmapFactory.decodeFile(PhotoFiles.photo(d, best.index).path) ?: best.picture
@@ -447,6 +452,7 @@ class PhotoFlow(private val model: AppModel) : PickActions {
             }
             model.onMeasured(PhotoOutcome(r.lengthCm, r.widthCm, r.heightCm, r.confidence, if (r.ok) Status.OK else Status.CHECK, ev, d.path,
                 scaleSource(r), r.cameraHeightM, used.size))
+          } finally { saving = false }
         }
     }
 
