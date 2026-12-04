@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,12 +7,6 @@ plugins {
 
 // UkurAja: the parcel app with only what the field needs (scan the label, measure by photo with the printed marker,
 // weight, history, export), on the same measuring engine as UkurPaket (:core).
-// Release signing: a keystore named in keystore.properties (storeFile, storePassword, keyAlias, keyPassword) at the
-// project root, or in UKURAJA_KEYSTORE_PROPERTIES. Kept out of git; without it the release falls back to the debug key.
-// A relative storeFile is read from the folder that holds the properties file.
-val releaseKeysFile = (System.getenv("UKURAJA_KEYSTORE_PROPERTIES") ?: "").let { if (it.isNotBlank()) file(it) else rootProject.file("keystore.properties") }
-val releaseKeys = Properties().apply { if (releaseKeysFile.exists()) releaseKeysFile.inputStream().use { this.load(it) } }
-
 android {
     namespace = "id.ukuraja.app"
     compileSdk = 35
@@ -23,17 +15,19 @@ android {
         applicationId = "id.ukuraja.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7          // 1.0.0 build 7: small-screen layout (DT50), big-font fixes, release key
+        versionCode = 7          // 1.0.0 build 7: small-screen layout (DT50), big-font fixes, repo debug key
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    // One key for every build, kept in the repo (ukuraja/debug.keystore, Android's usual debug key and password): any build
+    // from any machine installs over the one on the phone, nothing to keep or type. Use a real key for Play.
     signingConfigs {
-        if (releaseKeys.getProperty("storeFile") != null) create("release") {
-            storeFile = releaseKeysFile.absoluteFile.parentFile.resolve(releaseKeys.getProperty("storeFile"))
-            storePassword = releaseKeys.getProperty("storePassword")
-            keyAlias = releaseKeys.getProperty("keyAlias")
-            keyPassword = releaseKeys.getProperty("keyPassword")
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
@@ -41,7 +35,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

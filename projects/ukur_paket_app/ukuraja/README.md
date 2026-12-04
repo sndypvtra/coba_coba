@@ -12,9 +12,10 @@ fit, focus sweep). On top of that engine sits a **printed ArUco marker**. The ma
 which is the one number the photo mode had to guess. With a marker in the photo, the size is right without any
 calibration.
 
-Test APK: `../release/UkurAja-1.0.0.apk` (app id `id.ukuraja.app`, version 1.0.0 build 7, arm64-v8a + armeabi-v7a, minSdk 26). From build 7
-it is signed with a release key kept outside git (see Build). Builds 1–6 were signed with a debug key that is gone, so build 7 does not
-install over them: export the data first (Pengaturan → Ekspor), uninstall the old app once, then install. Later builds install over build 7. Marker sheets: `../marker/UkurAja_marker_A4.pdf` and
+Test APK: `../release/UkurAja-1.0.0.apk` (app id `id.ukuraja.app`, version 1.0.0 build 7, arm64-v8a + armeabi-v7a, minSdk 26). It is signed
+with the debug key kept in the repo (`ukuraja/debug.keystore`), so every later build, from any machine, installs over it; use your own key
+for Play. Builds 1–6 were signed with a debug key that is gone, so build 7 does not install over them: export the data first
+(Pengaturan → Ekspor), uninstall the old app once, then install. Marker sheets: `../marker/UkurAja_marker_A4.pdf` and
 `UkurAja_marker_A3.pdf`; the app carries both and prints them through Android's print dialog.
 
 | Beranda | Scan resi | Resi terbaca | Bukan format resi | Pilih nomor | Kamera: siap foto | Kamera: belum siap | Proses | Hasil dengan marker | Hasil tanpa marker |
@@ -194,9 +195,7 @@ marker's corners.
 
 ```bash
 ./gradlew :ukuraja:assembleRelease     # ukuraja/build/outputs/apk/release/ukuraja-release.apk
-# signed with the key named in keystore.properties at the project root (storeFile, storePassword, keyAlias, keyPassword),
-# or in the file UKURAJA_KEYSTORE_PROPERTIES points to; without it the release is signed with the debug key.
-# Keep the keystore and its password: an update must be signed with the same key to install over the app.
+# signed with ukuraja/debug.keystore (in the repo), the same key for every build
 ./gradlew :ukuraja:testDebugUnitTest   # flow, scanner, export, Excel report, small-screen layout and screenshot tests (screenshots into ukuraja/screenshots/)
 ./gradlew :core:testDebugUnitTest      # the engine's marker tests
 python tools/marker/make_marker_pdf.py marker   # the sheets (reportlab), also copied into ukuraja/src/main/assets/marker/
