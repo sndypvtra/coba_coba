@@ -1655,7 +1655,7 @@ def p18_multi() -> str:
         f'<div class="t2">{b}</div></div><span class="tn mut" style="font-size:12px">{c}</span></div>'
         for ic, t, a, b, c in (("warning", "red", "Gudang Simulasi A · Near Miss", "INS-0142 · In Progress (Budi S.) · CAPA 1/3", "10:41"),
                                ("speed", "red", "DC Surabaya · Overspeed di Dok", "belum direspons 6 mnt · eskalasi ke Manajer", "10:36"),
-                               ("memory", "amber", "DC Surabaya · AI Box offline 14 mnt", "analitik 16 kamera terhenti · tiket support dibuat", "10:28"))),
+                               ("memory", "amber", "DC Surabaya · PC Server offline 14 mnt", "analitik 16 kamera terhenti · tiket support dibuat", "10:28"))),
         icon="priority_high", cb_style="padding-top:2px", style="flex:1")
     body = (f'<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">{kp}</div>'
             f'<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">{cards_}</div>'
