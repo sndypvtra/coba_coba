@@ -193,6 +193,7 @@ b{font-weight:600}
 .tr{position:absolute;right:8px;top:8px;display:flex;align-items:center;gap:5px;background:rgba(10,14,19,.82);color:#e9eef4;font-size:11.5px;font-weight:500;padding:3px 8px;border-radius:6px;white-space:nowrap}
 .tb{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:6px;background:rgba(10,14,19,.82);color:#e9eef4;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
 .tr .i,.tl .i,.tb .i{font-size:15px}
+.tsep{width:1px;height:12px;background:rgba(255,255,255,.3);margin:0 2px}
 .rec{width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;box-shadow:0 0 0 3px rgba(239,68,68,.25)}
 .ev{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--hair)}
 .ev:last-child{border-bottom:none}
@@ -333,10 +334,12 @@ def _k(tw: float) -> float:
     return 1280 / tw * 0.8
 
 
-def tag(x: float, y: float, text: str, colour: str, k: float = 1.0, up: bool = True, size: float = 14.0) -> str:
+def tag(x: float, y: float, text: str, colour: str, k: float = 1.0, up: bool = True, size: float = 14.0, right: bool = False) -> str:
     f = size * k
     w = len(text) * f * 0.62 + f * 1.2
     h = f * 1.8
+    if right:
+        x -= w
     ty = y - h - 3 * k if up else y + 3 * k
     x = min(max(x, 3), 1277 - w)
     ty = min(max(ty, 3), 717 - h)
@@ -365,7 +368,7 @@ def ov_front(name: str, tw: float, plate_txt: str, conf: str = "98%") -> str:
     """CAM-01: the truck and the plate ANPR read."""
     o, k = meta(name), _k(tw)
     s = [rbox(o["truck"], BLUE_C, 2.5 * k, f"{9 * k:.0f} {6 * k:.0f}"),
-         tag(o["truck"][0], o["truck"][1] + 4 * k, "Truk box · 0,97", BLUE_C, k, up=False)]
+         tag(o["truck"][0] + 4 * k, o["truck"][3] - 4 * k, "Truk box · 0,97", BLUE_C, k)]
     x1, y1, x2, y2 = o["plate"]
     pad = 5 * k
     s.append(rbox((x1 - pad, y1 - pad, x2 + pad, y2 + pad), OK_C, 3 * k))
@@ -373,22 +376,23 @@ def ov_front(name: str, tw: float, plate_txt: str, conf: str = "98%") -> str:
     return svg(s)
 
 
-def ov_rear(name: str, tw: float, filled: int, show: tuple = (), carry: str = "", carry_no: int = 0) -> str:
-    """CAM-02: the open rear doors, the pallets that can be seen inside, the pallet going in."""
+def ov_rear(name: str, tw: float, filled: int, show: tuple = (), carry: str = "", carry_no: int = 0, note: str = "", bad: bool = False) -> str:
+    """CAM-02: the open rear doors, the last pallets that can be seen inside, the pallet going in."""
     o, k = meta(name), _k(tw)
     door = o["door"]
-    s = [poly(door, CYAN_C, k, "rgba(8,145,178,.07)", f"{9 * k:.0f} {6 * k:.0f}"),
-         tag(door[3][0] + 6 * k, door[3][1] + 4 * k, "Zona muat · pintu belakang", CYAN_C, k, up=False),
-         tag(door[3][0] + 6 * k, door[3][1] + 34 * k, f"Terisi {filled}/12 palet", "#0f172a", k, up=False)]
+    s = [poly(door, CYAN_C, k, "rgba(8,145,178,.08)", f"{9 * k:.0f} {6 * k:.0f}"),
+         tag(door[3][0], door[3][1] - 2 * k, note or f"Pintu belakang · {filled}/12 palet di dalam", BAD_C if bad else CYAN_C, k)]
     for b in o["bed"]:
         if b["n"] in show and b["box"]:
-            col = OK_C
-            s.append(rbox(b["box"], col, 2.2 * k))
-            s.append(tag(b["box"][0], b["box"][1], f'P{b["n"]} · {"MK" if b["brand"] == "MK" else "MP"}', col, k, size=12))
+            s.append(rbox(b["box"], BAD_C if bad else OK_C, 2.2 * k))
+            s.append(tag(b["box"][0], b["box"][3], f'P{b["n"]} · {b["brand"]}', BAD_C if bad else OK_C, k, up=False, size=11))
     if carry and o.get("load"):
         x1, y1, x2, y2 = o["load"]
-        s.append(rbox((x1 + 4, y1, x2, min(y2, 716)), OK_C, 3 * k))
-        s.append(tag(x1 + 4, y1, f'P{carry_no} · {"Minyakita" if carry == "MK" else "Merah Putih"} · masuk', OK_C, k))
+        s.append(rbox((x1, y1, x2, y2), OK_C, 3 * k))
+        s.append(tag(x1 - 6 * k, y1 + 10 * k, f'P{carry_no} · {"Minyakita" if carry == "MK" else "Merah Putih"} · masuk', OK_C, k, up=False, right=True))
+    if o.get("rplate"):
+        x1, y1, x2, y2 = o["rplate"]
+        s.append(rbox((x1 - 3 * k, y1 - 3 * k, x2 + 3 * k, y2 + 3 * k), OK_C, 2 * k))
     return svg(s)
 
 
@@ -422,7 +426,7 @@ def ov_side(name: str, tw: float, pno: int, brand: str, count: str = "60/60", sh
 def tile(name: str, w: int, label: str = "", right: str = "", bottom: str = "", ov: str = "", h: int | None = None) -> str:
     h = h or round(w * 9 / 16)
     return (f'<div class="tile" style="width:{w}px;height:{h}px;flex:none"><img src="../img/{name}.jpg">{ov}'
-            f'{f"<div class={chr(34)}tl{chr(34)}>{label}</div>" if label else ""}{f"<div class={chr(34)}tr{chr(34)}>{right}</div>" if right else ""}'
+            f'{f"<div class={chr(34)}tl{chr(34)}>{label}{f"<span class={chr(34)}tsep{chr(34)}></span>{right}" if right else ""}</div>" if label else ""}'
             f'{f"<div class={chr(34)}tb{chr(34)}>{bottom}</div>" if bottom else ""}</div>')
 
 
@@ -474,7 +478,7 @@ def side(on: str, who: str) -> str:
             groups.append(f'<div class="ng"><div class="t">{title}</div>{"".join(rows)}</div>')
     if owner:
         sb = (f'<div class="sitebox">{I("hub", True, 20, "#a78bfa")}<div class="grow"><b>Semua Site · HQ</b>'
-              f'<small>Daan Mogot 2 · 3 site · 12 slot kamera</small></div>{I("unfold_more", False, 18, "#5f6f86")}</div>')
+              f'<small>3 site · 12 slot kamera</small></div>{I("unfold_more", False, 18, "#5f6f86")}</div>')
     else:
         sb = (f'<div class="sitebox">{I("warehouse", True, 20, "#60a5fa")}<div class="grow"><b>Daan Mogot 1</b>'
               f'<small>Dock 01 · 4 kamera</small></div>{I("lock", False, 16, "#5f6f86")}</div>')
@@ -497,7 +501,7 @@ def top(who: str, search: str = "Cari plat, no. surat jalan, ID sesi…") -> str
         cams = '<span class="chip ok"><span class="dot"></span>3/3 kamera aktif · 27 fps</span>'
         sync = f'<span class="chip">{I("badge", False, 16)}Shift 1 · 07:00–15:00</span>'
     return (f'<header class="top">{sel}<div class="search">{I("search", False, 19)}{search}<span class="kbd">Ctrl K</span></div>'
-            f'<div class="right">{cams}{sync}<span class="chip">{I("schedule", False, 16)}Kamis, 11 Des 2026 · 14:32</span>'
+            f'<div class="right">{cams}{sync}<span class="chip">{I("schedule", False, 16)}Jumat, 11 Des 2026 · 14:32</span>'
             f'<span class="iconbtn">{I("notifications")}<span class="nd">{3 if owner else 2}</span></span>'
             f'{avatar(PEOPLE[who][0], 34)}</div></header>')
 
@@ -519,3 +523,712 @@ def ph(title: str, sub: str, acts: str = "", crumb: str = "") -> str:
 
 def btn(text: str, icon: str | None = None, kind: str = "", sm: bool = False) -> str:
     return f'<span class="btn{" " + kind if kind else ""}{" sm" if sm else ""}">{I(icon) if icon else ""}{text}</span>'
+
+
+# ------------------------------------------------------------------ more parts for the pages
+CSS += r"""
+.thumbc{object-fit:cover;border-radius:6px;display:block;background:#0b1220;flex:none}
+.ministat{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ministat>div{background:var(--surface-2);border:1px solid var(--hair);border-radius:9px;padding:7px 10px}
+.ministat small{display:block;color:var(--text-3);font-size:11.5px;font-weight:500;white-space:nowrap}
+.ministat b{font-size:16px;font-weight:600;white-space:nowrap}
+.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.pc{border:1px solid var(--border);border-radius:9px;padding:6px 9px 7px 12px;position:relative;background:var(--surface)}
+.pc .pn{font-size:11.5px;font-weight:700;color:var(--text-2);display:flex;align-items:center;gap:5px}
+.pc .pn .i{font-size:15px;margin-left:auto}
+.pc .pv{font-size:14.5px;font-weight:600;margin-top:1px;white-space:nowrap}
+.pc .pv small{font-size:11.5px;color:var(--text-3);font-weight:500}
+.pc .pb{position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0}
+.pc.bad{border-color:#fecaca;background:#fff8f7}
+.pc.run{border-color:#93c5fd;background:#f5f9ff;box-shadow:0 0 0 3px rgba(37,99,235,.08)}
+.pc.wait{background:var(--surface-2)}
+.pc.wait .pv{color:var(--text-3)}
+.tline{display:flex;flex-direction:column}
+.tli{display:grid;grid-template-columns:58px 18px 1fr;column-gap:8px;padding:5px 0;font-size:13px;align-items:start;position:relative}
+.tli .tt{color:var(--text-3);font-variant-numeric:tabular-nums;font-size:12.5px;padding-top:1px}
+.tli .td{width:9px;height:9px;border-radius:50%;margin:5px auto 0;box-shadow:0 0 0 3px var(--surface)}
+.tli:not(:last-child):after{content:"";position:absolute;left:66px;top:19px;bottom:-6px;width:1px;background:var(--border)}
+.tli .tx b{font-weight:600}
+.tli .tx small{display:block;color:var(--text-3);font-size:12px;margin-top:1px}
+.ph4{background:repeating-linear-gradient(135deg,#0f172a,#0f172a 14px,#111c33 14px,#111c33 28px);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#94a3b8;gap:6px;border-radius:8px;border:1.5px dashed #334155;text-align:center}
+.ph4 b{color:#e2e8f0;font-size:15px}
+.ph4 small{font-size:12.5px;max-width:330px}
+.bar2{height:8px;border-radius:4px;background:#e9edf2;overflow:hidden;display:flex;gap:2px}
+.bar2 i{display:block;height:100%}
+.tbl .thumbc{width:72px;height:40px}
+.sev-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.exrow{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--hair)}
+.exrow:last-child{border-bottom:none}
+.exrow .t1{font-weight:600;font-size:13.5px}
+.exrow .t2{color:var(--text-3);font-size:12.5px;margin-top:2px;display:flex;gap:6px;align-items:center}
+.paperwrap{background:#2b2f36;border-radius:10px;padding:26px 22px;position:relative;overflow:hidden}
+.paper{background:#fbfaf6;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:rotate(-1deg);padding:20px 22px 18px;font-family:'Liberation Serif',serif;color:#22262b;position:relative;font-size:12px;line-height:1.35}
+.paper h4{font-family:'Liberation Sans',sans-serif;font-size:17px;letter-spacing:.12em;text-align:center;margin:4px 0 10px}
+.paper table{width:100%;border-collapse:collapse;margin-top:8px}
+.paper td,.paper th{border:1px solid #6b6f76;padding:3px 5px;font-size:11.5px}
+.paper th{background:#eceae3;font-weight:700}
+.ocr{position:absolute;border:2px solid #2563eb;background:rgba(37,99,235,.10);border-radius:3px}
+.ocr i{position:absolute;top:-16px;left:-2px;background:#2563eb;color:#fff;font:600 10px/14px Inter;padding:0 5px;border-radius:3px;font-style:normal;white-space:nowrap}
+.ocrf{display:grid;grid-template-columns:120px 1fr auto;column-gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair);font-size:13.5px}
+.ocrf:last-child{border-bottom:none}
+.ocrf>span:first-child{color:var(--text-3);font-size:12.5px}
+.conf{font-size:11.5px;font-weight:600;color:#067647;background:#ecfdf3;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.conf.lo{color:#b54708;background:#fffaeb}
+.banner{display:flex;gap:12px;align-items:center;border-radius:10px;padding:10px 14px;font-size:13.5px}
+.banner.red{background:#fef2f2;border:1px solid #fecaca;color:#7a271a}
+.banner.blue{background:#eff5ff;border:1px solid #c7dbff;color:#1e3a8a}
+.banner.green{background:#ecfdf3;border:1px solid #c6f0d6;color:#05603a}
+.banner.amber{background:#fffaeb;border:1px solid #fde7b0;color:#7a2e0e}
+.rule{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:7px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--text-2);white-space:nowrap}
+.rule .i{font-size:15px;color:var(--text-3)}
+"""
+
+TODAY = "Jumat, 11 Des 2026"
+SITE_COL = {"DM1": "#2563eb", "DM2": "#7c3aed", "SMG": "#0891b2"}
+
+# the truck at Daan Mogot 1 now: B 9418 UQT, SJ/DM1/2612/0153 = Minyakita 480 box (8 palet) + Merah Putih 240 box (4 palet)
+P_NOW = [(1, "MK", 60, "13:46:05", "0,98"), (2, "MK", 60, "13:52:18", "0,97"), (3, "MK", 57, "13:58:41", "0,94"),
+         (4, "MK", 60, "14:04:22", "0,98"), (5, "MK", 60, "14:10:09", "0,97"), (6, "MK", 60, "14:15:47", "0,98"),
+         (7, "MK", 60, "14:22:30", "0,97"), (8, "MK", 60, "14:28:12", "0,98"), (9, "MP", 60, "14:32:07", "0,97")]
+
+EXC = [
+    dict(id="EX-1211-014", t="13:58", site="DM1", plate="B 9418 UQT", typ="Palet kurang box", det="P3 Minyakita 57/60 (−3)",
+         sev="High", st="Open", pic="Rina Kusuma", age="34 mnt", img="ex_cam3"),
+    dict(id="EX-1211-013", t="14:11", site="SMG", plate="H 1834 OP", typ="Confidence rendah", det="P3 klasifikasi 0,71 < 0,85",
+         sev="Medium", st="Open", pic="Yusuf Hidayat", age="21 mnt", img="smg_cam3"),
+    dict(id="EX-1211-009", t="11:38", site="DM1", plate="B 9045 SYK", typ="Produk tidak sesuai SJ", det="SJ MK 8 + MP 4 · AI MP 8 + MK 4",
+         sev="High", st="In Review", pic="Rina Kusuma", age="2 j 54 mnt", img="dm1_cam2_b"),
+    dict(id="EX-1211-006", t="13:04", site="DM2", plate="B 9310 PKD", typ="Palet kurang box", det="P5 Merah Putih 58/60 (−2)",
+         sev="High", st="Resolved", pic="Dewi Lestari", age="selesai 13:40", img="dm2_cam3"),
+    dict(id="EX-1211-003", t="09:52", site="DM1", plate="B 9123 KX", typ="Qty tidak sesuai SJ", det="SJ 11 palet/660 · AI 12/720",
+         sev="Medium", st="Resolved", pic="Rina Kusuma", age="selesai 10:31", img="dm1_cam1_c"),
+]
+
+
+def thumb(name: str, w: int, h: int, pos: str = "center") -> str:
+    return f'<img class="thumbc" src="../img/{name}.jpg" style="width:{w}px;height:{h}px;object-position:{pos}">'
+
+
+def seg(items: list[str], on: int = 0) -> str:
+    return '<div class="seg">' + "".join(f'<span class="{"on" if i == on else ""}">{t}</span>' for i, t in enumerate(items)) + "</div>"
+
+
+def flt(label: str, value: str, icon: str = "expand_more") -> str:
+    return f'<span class="flt">{label}<b>{value}</b>{I(icon)}</span>'
+
+
+def inp(text: str, icon: str | None = None, ph_: bool = False, w: int | None = None, right: str = "") -> str:
+    return (f'<div class="inp{" ph" if ph_ else ""}" style="{f"width:{w}px" if w else ""}">{I(icon, False, 18, "#8391a5") if icon else ""}'
+            f'<span class="grow ell">{text}</span>{right}</div>')
+
+
+def sitecode(code: str) -> str:
+    return f'<span class="site"><i style="background:{SITE_COL[code]}"></i>{code}</span>'
+
+
+def tl(items) -> str:
+    """A vertical activity timeline: (time, colour, title, sub)."""
+    rows = []
+    for t, col, title, sub in items:
+        rows.append(f'<div class="tli"><span class="tt">{t}</span><span class="td" style="background:{col}"></span>'
+                    f'<span class="tx"><b>{title}</b>{f"<small>{sub}</small>" if sub else ""}</span></div>')
+    return f'<div class="tline">{"".join(rows)}</div>'
+
+
+def pchip(n: int, brand: str | None, box: int | None, state: str) -> str:
+    """One pallet place on the truck: done (ok/bad), counting now, or waiting."""
+    col = {"MK": "#16a34a", "MP": "#dc2626", None: "#cbd5e1"}[brand]
+    if state == "wait":
+        return (f'<div class="pc wait"><span class="pb" style="background:{col}"></span><div class="pn">P{n}{I("schedule", False, 15, "#94a3b8")}</div>'
+                f'<div class="pv">— <small>{"Merah Putih" if brand == "MP" else "menunggu"}</small></div></div>')
+    icon = {"ok": I("check_circle", True, 15, "#079455"), "bad": I("error", True, 15, "#dc2626"),
+            "run": I("progress_activity", False, 15, "#2563eb")}[state]
+    return (f'<div class="pc {state if state != "ok" else ""}"><span class="pb" style="background:{col}"></span><div class="pn">P{n} · {brand}{icon}</div>'
+            f'<div class="pv tn">{box}<small>/60</small></div></div>')
+
+
+def chart_hourly(w: int = 600, h: int = 232) -> str:
+    """Trucks that started loading, per hour and site: stacked columns, 2 px gaps, totals on top, one hover tooltip."""
+    hours = ["07", "08", "09", "10", "11", "12", "13", "14"]
+    data = {"DM1": [1, 1, 2, 1, 2, 2, 1, 0], "DM2": [2, 1, 2, 2, 2, 2, 1, 0], "SMG": [0, 1, 1, 1, 1, 1, 2, 0]}
+    pl, pb, pt = 30, 26, 18
+    pw, ph_ = w - pl - 6, h - pb - pt
+    ymax = 6
+    out = []
+    for v in range(0, ymax + 1, 2):
+        y = pt + ph_ - ph_ * v / ymax
+        out.append(f'<line class="gl" x1="{pl}" x2="{w - 4}" y1="{y:.1f}" y2="{y:.1f}"/>'
+                   f'<text class="ax" x="{pl - 9}" y="{y + 4:.1f}" text-anchor="end">{v}</text>')
+    step = pw / len(hours)
+    bw = step * 0.5
+    for i, hr in enumerate(hours):
+        cx = pl + step * (i + 0.5)
+        y0 = pt + ph_
+        segs = [(k, data[k][i]) for k in ("DM1", "DM2", "SMG") if data[k][i]]
+        tot = sum(v for _, v in segs)
+        for j, (k, v) in enumerate(segs):
+            hh = ph_ * v / ymax - (2 if j else 0)
+            y = y0 - hh
+            if j == len(segs) - 1:
+                out.append(f'<rect x="{cx - bw / 2:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{hh:.1f}" rx="4" fill="{SITE_COL[k]}"/>')
+                out.append(f'<rect x="{cx - bw / 2:.1f}" y="{y + 4:.1f}" width="{bw:.1f}" height="{max(0, hh - 4):.1f}" fill="{SITE_COL[k]}"/>')
+            else:
+                out.append(f'<rect x="{cx - bw / 2:.1f}" y="{y:.1f}" width="{bw:.1f}" height="{hh:.1f}" fill="{SITE_COL[k]}"/>')
+            y0 = y - 2
+        lab = str(tot) if hr != "14" else "0 · berjalan"
+        out.append(f'<text x="{cx:.1f}" y="{y0 - 5:.1f}" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">{lab if tot else ""}</text>')
+        out.append(f'<text class="ax" x="{cx:.1f}" y="{pt + ph_ + 17:.1f}" text-anchor="middle">{hr}:00</text>')
+    out.append(f'<line class="bl" x1="{pl}" x2="{w - 4}" y1="{pt + ph_}" y2="{pt + ph_}"/>')
+    # the hover state on 12:00
+    cx = pl + step * 5.5
+    out.append(f'<rect x="{cx - step / 2 + 3:.1f}" y="{pt}" width="{step - 6:.1f}" height="{ph_}" fill="#0f172a" fill-opacity=".04" rx="6"/>')
+    tx, ty = cx + bw / 2 + 10, pt + 6
+    out.append(f'<g transform="translate({tx:.0f},{ty:.0f})"><rect width="150" height="88" rx="8" fill="#0f172a" fill-opacity=".94"/>'
+               f'<text x="12" y="20" font-size="12" font-weight="600" fill="#fff">12:00–13:00 · 5 truk</text>'
+               + "".join(f'<rect x="12" y="{31 + 17 * j}" width="9" height="9" rx="2" fill="{SITE_COL[k]}"/>'
+                         f'<text x="27" y="{39 + 17 * j}" font-size="12" fill="#cbd5e1">{k}</text>'
+                         f'<text x="138" y="{39 + 17 * j}" font-size="12" font-weight="600" fill="#fff" text-anchor="end">{v}</text>'
+                         for j, (k, v) in enumerate((("DM1", 2), ("DM2", 2), ("SMG", 1))))
+               + '</g>')
+    return f'<div class="chart"><svg width="{w}" height="{h}">{"".join(out)}</svg></div>'
+
+
+def legend_sites() -> str:
+    return '<div class="lg">' + "".join(f'<span><i class="sw" style="background:{c}"></i>{k} · {SITES[k][0]}</span>' for k, c in SITE_COL.items()) + "</div>"
+
+
+# ------------------------------------------------------------------ 01 owner: all three sites
+def p01_overview() -> str:
+    kpis = "".join([
+        kpi("local_shipping", "blue", "Truk hari ini", '29 <small>truk</small>', "26 selesai · 3 sedang loading"),
+        kpi("pallet", "violet", "Palet dimuat", '208 <small>palet</small>', "3 site · termasuk 3 sesi berjalan"),
+        kpi("inventory_2", "cyan", "Box terhitung (AI)", '12.475 <small>box</small>', '<span class="down">−5</span> vs 12.480 box di surat jalan'),
+        kpi("task_alt", "green", "Match rate", '88,5<small>%</small>', "23 dari 26 sesi Sesuai · 7 hari 91,1%"),
+        kpi("report", "red", "Exception open", "3", "2 High · 1 Medium · tertua 2 j 54 mnt"),
+    ])
+    cards = []
+    S = {
+        "DM1": dict(img="dm1_cam3", plate="B 9418 UQT", prog=9, tot=12, mix=[("MK", 8), ("MP", 1)], res="In Progress",
+                    stats=[("Truk", "10", "9 selesai"), ("Sesuai", "7/9", ""), ("Exception", "2", "open"), ("Storage", "64 GB", "/ 1 TB")], fps="27 fps", note=""),
+        "DM2": dict(img="dm2_cam3", plate="B 9682 UEU", prog=7, tot=10, mix=[("MP", 6), ("MK", 1)], res="In Progress",
+                    stats=[("Truk", "12", "11 selesai"), ("Sesuai", "10/11", ""), ("Exception", "0", "open"), ("Storage", "58 GB", "/ 1 TB")], fps="28 fps", note=""),
+        "SMG": dict(img="smg_cam3", plate="H 1834 OP", prog=4, tot=8, mix=[("MK", 4)], res="Perlu Verifikasi",
+                    stats=[("Truk", "7", "6 selesai"), ("Sesuai", "6/6", ""), ("Exception", "1", "open"), ("Storage", "31 GB", "/ 1 TB")], fps="18 fps", note="warn"),
+    }
+    for code, d in S.items():
+        name, col = SITES[code]
+        hq = bd("HQ · lokasi owner", "violet", "hub") if code == "DM2" else ""
+        fpschip = (f'<span class="chip warn" style="height:26px">{I("warning", True, 15)}CAM-03 {d["fps"]}</span>' if d["note"]
+                   else f'<span class="chip ok" style="height:26px"><span class="dot"></span>Online · {d["fps"]}</span>')
+        bar = "".join(f'<i style="width:{100 * v / d["tot"]:.1f}%;background:{"#16a34a" if p == "MK" else "#dc2626"}"></i>' for p, v in d["mix"])
+        stats = "".join(f'<div><small>{a}</small><b class="tn">{b}</b> <small style="display:inline">{c}</small></div>' for a, b, c in d["stats"])
+        body = (f'<div class="tile" style="height:206px"><img src="../img/{d["img"]}.jpg" style="object-fit:cover">'
+                f'<div class="tl"><span class="rec"></span>CAM-03 · Samping kiri<span class="tsep"></span>{d["fps"]}</div></div>'
+                f'<div class="row" style="gap:10px"><span class="mut" style="font-size:12.5px">Sesi aktif</span>{plate(d["plate"])}{res(d["res"])}'
+                f'<span class="grow"></span><b class="tn">{d["prog"]}/{d["tot"]}</b><span class="mut" style="font-size:12.5px">palet</span></div>'
+                f'<div class="bar2">{bar}</div><div class="ministat">{stats}</div>')
+        cards.append(f'<div class="card sc"><div class="ch"><span class="sw" style="background:{col};width:12px;height:12px"></span>'
+                     f'<h3 style="font-size:16px">{name}</h3><span class="sub">{code}</span>{hq}<div class="r">{fpschip}</div></div>'
+                     f'<div class="cb" style="display:flex;flex-direction:column;gap:11px">{body}</div></div>')
+    open_ex = "".join(
+        f'<div class="exrow">{thumb(e["img"], 84, 48)}<div class="grow" style="min-width:0"><div class="t1">{e["typ"]}</div>'
+        f'<div class="t2">{sitecode(e["site"])}<span class="tn">· {e["plate"]} · {e["t"]}</span></div><div class="t2 ell" style="display:block">{e["det"]}</div></div>'
+        f'<div class="col" style="align-items:flex-end;gap:4px">{sev(e["sev"])}<span class="mut tn" style="font-size:12px">{e["age"]}</span></div></div>'
+        for e in EXC if e["st"] != "Resolved")
+    prod_rows = [("DM1", 2937, 1920), ("DM2", 3000, 2158), ("SMG", 1980, 480)]
+    ptab = "".join(f'<tr><td>{sitecode(s)}</td><td class="r tn">{num(a)}</td><td class="r tn">{num(b)}</td><td class="r tn"><b>{num(a + b)}</b></td></tr>' for s, a, b in prod_rows)
+    ptab += f'<tr><td><b>Total</b></td><td class="r tn"><b>{num(7917)}</b></td><td class="r tn"><b>{num(4558)}</b></td><td class="r tn"><b>{num(12475)}</b></td></tr>'
+    mix = (f'{hbar("Minyakita", 7917, 12475, "#16a34a", "63%", 96)}{hbar("Merah Putih", 4558, 12475, "#dc2626", "37%", 96)}'
+           f'<table class="tbl cp" style="margin-top:8px"><tr><th>Site</th><th class="r">Minyakita</th><th class="r">Merah Putih</th><th class="r">Total box</th></tr>{ptab}</table>')
+    bottom = (f'<div style="display:grid;grid-template-columns:1.22fr 1fr .9fr;gap:16px;flex:1;min-height:0">'
+              + card("Truk mulai loading per jam", f'{legend_sites()}<div style="margin-top:8px">{chart_hourly(560, 222)}</div>', icon="bar_chart", sub="hari ini")
+              + card("Exception perlu tindakan", open_ex, icon="report", right='<span class="lnk">Lihat semua' + I("chevron_right", False, 18) + "</span>")
+              + card("Produk hari ini", mix, icon="inventory_2", sub="box terhitung AI")
+              + "</div>")
+    content = (ph("Overview Multi-Site", f"Ringkasan loading hari ini dari 3 site · tersinkron ke HQ Daan Mogot 2 · {TODAY}",
+                  seg(["Hari ini", "7 hari", "30 hari"]) + btn("Export", "download") + btn("Kirim ringkasan ke Telegram", "send", "pri"))
+               + f'<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:16px;flex:none">{kpis}</div>'
+               + f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:none">{"".join(cards)}</div>'
+               + bottom)
+    return app("overview", "owner", content)
+
+
+# ------------------------------------------------------------------ 02 dock: live monitoring
+def p02_live() -> str:
+    tw, th = 559, 314
+    t1 = tile("dm1_cam1", tw, '<span class="rec"></span>CAM-01 · Depan · ANPR', "27 fps", f'{I("badge", True)}ANPR B 9418 UQT · 98% · 13:41:08',
+              ov_front("dm1_cam1", tw, "B 9418 UQT"), th)
+    t2 = tile("dm1_cam2", tw, '<span class="rec"></span>CAM-02 · Belakang · Counting', "27 fps", f'{I("pallet", True)}Cross-check susunan · 8/12 palet di dalam box',
+              ov_rear("dm1_cam2", tw, 8, (), "MP", 9), th)
+    t3 = tile("dm1_cam3", tw, '<span class="rec"></span>CAM-03 · Samping kiri · Counting + klasifikasi', "28 fps",
+              f'{I("check_circle", True, color="#4ade80")}P9 terhitung · Merah Putih · 60/60 · 14:32:07', ov_side("dm1_cam3", tw, 9, "MP"), th)
+    t4 = (f'<div class="ph4" style="width:{tw}px;height:{th}px;flex:none">{I("videocam_off", False, 40, "#64748b")}<b>CAM-04 · slot kamera ke-4</b>'
+          f'<span>Belum dikonfigurasi</span><small>Posisi kamera ke-4 ditentukan saat site survey. Hubungi admin site untuk aktivasi.</small></div>')
+    grid = f'<div style="display:grid;grid-template-columns:{tw}px {tw}px;gap:12px">{t1}{t2}{t3}{t4}</div>'
+    ev = [("14:32:07", "#16a34a", "P9 lewat garis hitung · Merah Putih 60/60", "CAM-03", "conf 0,97"),
+          ("14:28:12", "#16a34a", "P8 lewat garis hitung · Minyakita 60/60", "CAM-03", "conf 0,98"),
+          ("13:58:41", "#dc2626", "P3 kurang 3 box (57/60) · EX-1211-014 · klip 10 dtk 3 kamera tersimpan", "CAM-03", "alert"),
+          ("13:41:08", "#2563eb", "Sesi dibuka · ANPR B 9418 UQT cocok dengan SJ/DM1/2612/0153", "CAM-01", "98%")]
+    rows = "".join(f'<tr><td class="tn mut" style="width:86px">{t}</td><td><span class="row ell" style="gap:8px"><span class="dot" style="color:{c}"></span>{x}</span></td>'
+                   f'<td style="width:100px">{cam(cm)}</td><td class="r mut tn" style="width:90px;white-space:nowrap">{z}</td></tr>' for t, c, x, cm, z in ev)
+    feed = card("Event feed", f'<table class="tbl cp">{rows}</table>', icon="bolt", sub="realtime · Dock 01",
+                right=f'<span class="chip live" style="height:24px"><span class="dot"></span>LIVE</span>', cb_style="padding:4px 10px 6px", style="flex:1;min-height:0")
+    crop = plate_crop("dm1_cam1", "plate_dm1_now")
+    pch = []
+    for n in range(1, 13):
+        if n <= 9:
+            b = P_NOW[n - 1]
+            pch.append(pchip(n, b[1], b[2], "bad" if b[2] < 60 else ("run" if n == 9 else "ok")))
+        else:
+            pch.append(pchip(n, "MP", None, "wait"))
+    sess = (f'<div class="row" style="gap:14px;align-items:stretch"><img src="{crop}" style="width:178px;height:92px;object-fit:cover;border-radius:8px;background:#000">'
+            f'<div class="col" style="gap:5px;justify-content:center"><span class="plate" style="font-size:19px;height:34px;padding:0 12px">B 9418 UQT</span>'
+            f'<span class="mut" style="font-size:12.5px">ANPR 98% · CAM-01 · 13:41:08</span>{bd("Cocok dengan surat jalan", "green", "check_circle")}</div></div>'
+            f'<div class="kv" style="grid-template-columns:118px 1fr;row-gap:7px;font-size:13px"><span>Surat jalan</span><span class="tn"><b>SJ/DM1/2612/0153</b></span>'
+            f'<span>Isi SJ</span><span>Minyakita 480 box · Merah Putih 240 box</span><span>Mulai</span><span class="tn">13:41 · berjalan 51 mnt</span>'
+            f'<span>Operator</span><span>Budi Santoso · Shift 1</span></div>'
+            f'<div><div class="row"><span class="sect" style="margin:0">Progres muat</span><span class="grow"></span><b class="tn" style="font-size:18px">9</b><span class="mut">/ 12 palet</span></div>'
+            f'<div class="bar2" style="margin:8px 0 10px;height:10px"><i style="width:66.7%;background:#16a34a"></i><i style="width:8.3%;background:#dc2626"></i></div>'
+            f'{hbar("Minyakita", 477, 480, "#16a34a", "477/480", 92)}{hbar("Merah Putih", 60, 240, "#dc2626", "60/240", 92)}'
+            f'<div class="row" style="font-size:12.5px;color:#b42318;gap:6px;margin-top:4px">{I("error", True, 16)}Selisih sementara −3 box (P3) · exception open</div></div>'
+            f'<div><div class="sect">Palet di truk · urutan muat</div><div class="pg">{"".join(pch)}</div></div>'
+            f'<div><div class="sect">Snapshot palet terakhir · P9</div><div class="row" style="gap:8px">'
+            f'{thumb("dm1_cam3", 140, 79, "70% 40%")}{thumb("dm1_cam2", 140, 79, "55% 45%")}{thumb("dm1_cam1", 140, 79, "50% 40%")}</div></div>'
+            f'<div class="row" style="margin-top:auto;gap:8px">{btn("Upload ulang SJ", "upload_file", sm=True)}{btn("Lapor masalah", "flag", sm=True)}'
+            f'<span class="grow"></span>{btn("Selesaikan", "task_alt", "pri", sm=True)}</div>'
+            f'<div class="note" style="font-size:12px">{I("info")}Sesi ditutup otomatis saat 12/12 palet terhitung dan SJ cocok; selisih masuk Exceptions.</div>')
+    right = card("Sesi aktif", sess, icon="local_shipping", right='<span class="tn">LS-DM1-1211-010</span>',
+                 cb_style="display:flex;flex-direction:column;gap:14px;flex:1;padding-top:14px", style="height:100%")
+    content = (ph("Live Monitoring", "Daan Mogot 1 · Dock 01 · deteksi, counting, dan klasifikasi AI realtime di atas video",
+                  seg([I("grid_view") + "2 × 2", I("view_quilt") + "1 + 3"]) + f'<span class="chip ok">{I("smart_toy", True, 16)}AI overlay aktif</span>'
+                  + btn("Snapshot", "photo_camera") + btn("Fullscreen", "fullscreen"))
+               + f'<div style="display:grid;grid-template-columns:{2 * tw + 12}px 1fr;gap:16px;flex:1;min-height:0">'
+               f'<div class="col" style="gap:16px;min-height:0">{grid}{feed}</div>{right}</div>')
+    return app("live", "op", content)
+
+
+# ------------------------------------------------------------------ 03 dock admin: one loading session, its delivery note, the matching
+def oh(text: str, label: str = "", below: bool = False) -> str:
+    """A field the OCR read, boxed on the photo of the delivery note."""
+    lab = f'<i class="{"b" if below else ""}">{label}</i>' if label else ""
+    return f'<span class="oh">{text}{lab}</span>'
+
+
+def sj_paper(compact: bool = False) -> str:
+    rows = ('<tr><th style="width:24px">No</th><th>Nama barang</th><th style="width:48px">Qty</th><th style="width:50px">Satuan</th><th style="width:40px">Palet</th></tr>'
+            '<tr><td>1</td><td>Minyak Goreng Minyakita 1 L (12 x 1 L)</td><td>480</td><td>Karton</td><td>8</td></tr>'
+            '<tr><td>2</td><td>Minyak Goreng Merah Putih 1 L (12 x 1 L)</td><td>240</td><td>Karton</td><td>4</td></tr>'
+            '<tr><td></td><td style="text-align:right"><b>Total</b></td><td><b>720</b></td><td>Karton</td><td><b>12</b></td></tr>')
+    return (f'<div class="paperwrap"><div class="paper">'
+            f'<div style="display:flex;justify-content:space-between;font-family:Liberation Sans;font-size:11px"><b style="font-size:13px">PT [NAMA PERUSAHAAN]</b><span>Gudang Daan Mogot 1</span></div>'
+            f'<h4>SURAT JALAN</h4>'
+            f'<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:5px 14px;margin-top:16px">'
+            f'<span>No. : {oh("SJ/DM1/2612/0153", "No. SJ · 0,99")}</span><span>Tanggal : {oh("11 Desember 2026", "Tanggal · 0,98")}</span>'
+            f'<span>Kepada : [Nama Distributor]</span><span>No. Polisi : {oh("B 9418 UQT", "Plat · 0,97", True)}</span>'
+            f'<span>Alamat : [Alamat tujuan]</span><span>Pengemudi : [Nama sopir]</span></div>'
+            f'<div class="ohb" style="margin-top:22px"><i>Item, qty, palet · 0,96</i><table style="margin:0">{rows}</table></div>'
+            f'<div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:12px;font-size:11px"><span>Dibuat oleh</span><span>Pengemudi</span><span>Penerima</span></div>'
+            f'<div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:{18 if compact else 26}px;font-size:11px;color:#6b6f76"><span>( ............ )</span><span>( ............ )</span><span>( ............ )</span></div>'
+            f'</div></div>')
+
+
+CSS += r"""
+.oh{outline:2px solid #2563eb;background:rgba(37,99,235,.12);border-radius:2px;position:relative;padding:0 2px}
+.oh i,.ohb i{position:absolute;left:-2px;bottom:100%;margin-bottom:3px;background:#2563eb;color:#fff;font:600 9.5px/14px Inter;padding:0 5px;border-radius:3px;font-style:normal;white-space:nowrap}
+.oh i.b{bottom:auto;top:100%;margin:3px 0 0}
+.ohb{outline:2px solid #2563eb;outline-offset:2px;background:rgba(37,99,235,.06);position:relative}
+.ohb i{left:-4px;margin-bottom:5px}
+.mv{display:flex;flex-direction:column;line-height:1.25}
+.mv small{color:var(--text-3);font-size:12px}
+"""
+
+
+def mv(big: str, small: str = "") -> str:
+    return f'<span class="mv"><span class="tn"><b>{big}</b></span>{f"<small>{small}</small>" if small else ""}</span>'
+
+
+def p03_session() -> str:
+    sj = card("Surat jalan", sj_paper() + f'<div class="row" style="margin-top:12px;font-size:12.5px;gap:8px">{I("image", False, 18, "#8391a5")}'
+              f'<span class="grow ell">SJ_0153.jpg · foto HP · 13:42 · Budi Santoso</span>{btn("Buka", "open_in_new", sm=True)}</div>',
+              icon="description", right=bd("OCR selesai", "green", "check_circle"))
+    audit = card("Audit trail", tl([
+        ("13:41:08", "#2563eb", "Sesi dibuka otomatis", "ANPR B 9418 UQT · 98% · CAM-01"),
+        ("13:42:30", "#64748b", "Surat jalan diupload", "foto HP · Budi Santoso"),
+        ("13:43:05", "#079455", "OCR diverifikasi operator", "6 field · conf rata-rata 0,97 · 0 koreksi"),
+        ("13:58:41", "#dc2626", "P3 kurang 3 box → EX-1211-014", "klip 10 dtk CAM-01..03 + 3 snapshot"),
+        ("14:02:10", "#d97706", "Rina Kusuma membuka exception", "status Open · PIC Rina"),
+        ("14:32:07", "#079455", "P9 terhitung · Merah Putih 60/60", "CAM-03 · conf 0,97"),
+    ]), icon="history", style="flex:1;min-height:0")
+    ocr_rows = [("No. surat jalan", "SJ/DM1/2612/0153", "0,99"), ("Tanggal", "11-12-2026", "0,98"), ("No. plat", "B 9418 UQT", "0,97"),
+                ("Produk 1", "Minyakita · 480 box · 8 palet", "0,96"), ("Produk 2", "Merah Putih · 240 box · 4 palet", "0,95"),
+                ("Total", "720 box · 12 palet", "0,98")]
+    ocr = "".join(f'<div class="ocrf"><span>{a}</span><b class="tn" style="font-weight:600">{b}</b><span class="conf">{c}</span></div>' for a, b, c in ocr_rows)
+    ocr += f'<div class="note" style="margin-top:8px">{I("verified_user")}Diverifikasi operator 13:43 · data SJ terkunci untuk matching.</div>'
+    ocrc = card("Hasil OCR surat jalan", ocr, icon="document_scanner", right='<span class="mut">PaddleOCR · lokal</span>', cb_style="padding-top:6px")
+    dash = '<span class="mut">—</span>'
+    mrows = [("No. plat", mv("B 9418 UQT"), mv("B 9418 UQT", "conf 98%"), dash, res("Sesuai"), False),
+             ("Minyakita", mv("480 box", "8 palet"), dash, mv("477 box", "8 palet · P3 57/60"), bd("Selisih −3", "red", "error"), True),
+             ("Merah Putih", mv("240 box", "4 palet"), dash, mv("60 box", "1 palet · berjalan"), res("In Progress"), False),
+             ("Total", mv("720 box", "12 palet"), dash, mv("537 box", "9 palet"), res("In Progress"), False)]
+    cells = ['<div class="h">Parameter</div><div class="h">Surat jalan</div><div class="h">ANPR</div><div class="h">Counting AI</div><div class="h">Status</div>']
+    for i, (a, b, c, d, e, x) in enumerate(mrows):
+        cl = (" last" if i == len(mrows) - 1 else "") + (" x" if x else "")
+        cells.append(f'<div class="k{cl}">{a}</div><div class="{cl}">{b}</div><div class="{cl}">{c}</div><div class="{cl}">{d}</div><div class="{cl}">{e}</div>')
+    match = (f'<div class="match" style="grid-template-columns:104px 1fr 1fr 1.25fr 124px">{"".join(cells)}</div>'
+             f'<div class="banner red" style="margin-top:10px;padding:8px 12px">{I("error", True, 20)}<div><b>Sementara: Selisih −3 box</b> · P3 Minyakita 57/60 · final saat sesi ditutup</div></div>')
+    matchc = card("Matching engine", match, icon="compare_arrows", sub="SJ vs ANPR vs counting", cb_style="padding-top:10px",
+                  right=f'<span class="rule">{I("rule")}60 box/palet · fuzzy plat ≤ 1 · toleransi 0</span>')
+    prow = []
+    for n, b, x, t, c in P_NOW:
+        bad = x < 60
+        st_ = bd("Kurang 3", "red", "error") if bad else (bd("Counting", "blue", "progress_activity") if n == 9 else bd("OK", "green", "check_circle"))
+        prow.append(f'<tr class="{"bad" if bad else ""}"><td><b>P{n}</b></td><td class="tn">{t}</td><td>{prod(b)}</td><td class="r tn"><b>{x}</b></td>'
+                    f'<td class="r tn">{x - 60 if bad else "0"}</td><td class="r tn">{c}</td><td>{cam("CAM-03")}</td>'
+                    f'<td>{thumb("ex_cam3" if bad else "dm1_cam3", 52, 28, "62% 40%")}</td><td>{st_}</td></tr>')
+    prow.append('<tr><td><b>P10–P12</b></td><td class="mut">—</td><td>' + prod("MP") + '</td><td class="r mut">—</td><td class="r mut">—</td><td class="r mut">—</td><td></td><td></td><td>' + bd("Menunggu", "slate", "schedule") + '</td></tr>')
+    ptab = (f'<table class="tbl cp ptab"><tr><th>Palet</th><th>Waktu</th><th>Produk</th><th class="r">Box</th><th class="r">Selisih</th><th class="r">Conf.</th>'
+            f'<th>Kamera</th><th>Snapshot</th><th>Status</th></tr>{"".join(prow)}</table>')
+    pcard = card("Rincian palet", ptab, icon="pallet", sub="hasil counting & klasifikasi per palet", cb_style="padding:6px 10px 4px",
+                 right=btn("Export", "download", sm=True), style="flex:1;min-height:0")
+    title = f'{plate("B 9418 UQT")}<span>Loading Session</span>{res("In Progress")}'
+    content = (ph(title, "LS-DM1-1211-010 · Daan Mogot 1 · Dock 01 · mulai 13:41 · operator Budi Santoso",
+                  btn("Lihat live", "videocam") + btn("Export PDF", "picture_as_pdf") + btn("Verifikasi & tutup sesi", "task_alt", "pri"),
+                  crumb=f'Loading Sessions {I("chevron_right", False, 16)} LS-DM1-1211-010')
+               + f'<div style="display:grid;grid-template-columns:450px 1fr;gap:16px;flex:1;min-height:0">'
+               f'<div class="col" style="gap:16px;min-height:0">{sj}{audit}</div>'
+               f'<div class="col" style="gap:16px;min-height:0"><div style="display:grid;grid-template-columns:430px 1fr;gap:16px">{ocrc}{matchc}</div>{pcard}</div></div>')
+    return app("sessions", "admin", content, extra_css=".match>div{min-height:38px;padding:6px 12px}.match>div.h{min-height:32px}.ptab td{padding-top:4px;padding-bottom:4px}.ptab th{padding-top:6px;padding-bottom:6px}.ocrf{padding:6px 0}")
+
+
+CSS += r"""
+.player{display:flex;align-items:center;gap:12px;padding:10px 2px 0}
+.pbtn{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;flex:none}
+.track{position:relative;height:30px;flex:1}
+.track .rail{position:absolute;left:0;right:0;top:13px;height:5px;border-radius:3px;background:#e2e8f0}
+.track .fill{position:absolute;left:0;top:13px;height:5px;border-radius:3px;background:var(--brand)}
+.track .knob{position:absolute;top:8px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--brand);margin-left:-7px}
+.track .trig{position:absolute;top:2px;width:2px;height:26px;background:#dc2626;margin-left:-1px}
+.track .trig b{position:absolute;top:-16px;left:-30px;width:60px;text-align:center;font-size:10.5px;color:#b42318;font-weight:700}
+.track .ticks{position:absolute;left:0;right:0;top:22px;display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3)}
+.camsw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.camsw .c{border-radius:9px;overflow:hidden;position:relative;border:2px solid transparent}
+.camsw .c.on{border-color:var(--brand)}
+.camsw .c span{position:absolute;left:6px;bottom:6px;background:rgba(10,14,19,.82);color:#e9eef4;font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:9px;font-size:13px}
+.radio.on{border-color:#93c5fd;background:#f5f9ff}
+.radio .i{font-size:19px;color:#94a3b8;margin-top:-1px}
+.radio.on .i{color:var(--brand)}
+.radio small{display:block;color:var(--text-3);font-size:12px;margin-top:1px}
+.ta{border:1px solid var(--border-2);border-radius:9px;padding:9px 11px;font-size:13px;color:var(--text);min-height:58px;background:var(--surface)}
+.strip{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+.strip span{height:30px;border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+.strip.exp span{height:22px;font-size:10.5px;opacity:.55}
+.xl{border:1px solid #c9d3cc;border-radius:8px;overflow:hidden;font-size:11.5px}
+.xl table{border-collapse:collapse;width:100%}
+.xl td,.xl th{border:1px solid #dfe6e1;padding:3px 6px;white-space:nowrap;text-align:left}
+.xl th{background:#e8f3ec;color:#14532d;font-weight:600}
+.xl .rn{background:#f3f6f4;color:#7b8a80;width:24px;text-align:center}
+.xltabs{display:flex;gap:2px;background:#f3f6f4;padding:4px 6px 0;border-top:1px solid #c9d3cc}
+.xltabs span{font-size:11px;padding:4px 9px;border-radius:5px 5px 0 0;color:#475569}
+.xltabs span.on{background:#fff;color:#14532d;font-weight:600;box-shadow:0 -1px 0 #c9d3cc inset}
+.file{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair);font-size:13px}
+.file:last-child{border-bottom:none}
+.fi{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700;flex:none}
+"""
+
+
+def exc_type_icon(t: str) -> str:
+    return {"Palet kurang box": "pallet", "Confidence rendah": "help", "Produk tidak sesuai SJ": "swap_horiz",
+            "Qty tidak sesuai SJ": "numbers", "Plat tidak cocok SJ": "badge"}[t]
+
+
+# ------------------------------------------------------------------ 04 owner: every exception, every site
+def p04_exceptions() -> str:
+    kp = "".join([
+        kpi("report", "red", "Perlu tindakan", "3", "2 Open · 1 In Review"),
+        kpi("task_alt", "green", "Resolved hari ini", "2", "DM1 1 · DM2 1"),
+        kpi("timer", "blue", "Rata-rata waktu resolusi", '38 <small>mnt</small>', "7 hari: 41 mnt"),
+        kpi("inventory_2", "amber", "Selisih box hari ini", '−5 <small>box</small>', "P3 DM1 −3 (open) · P5 DM2 −2 (diterima)"),
+    ])
+    rows = []
+    for e in EXC:
+        rows.append(
+            f'<tr class="{"on" if e["id"] == "EX-1211-014" else ""}"><td class="tn"><b>{e["id"]}</b></td><td class="tn">{e["t"]}</td><td>{sitecode(e["site"])}</td>'
+            f'<td>{plate(e["plate"])}</td><td><span class="row" style="gap:7px">{I(exc_type_icon(e["typ"]), False, 18, "#64748b")}{e["typ"]}</span></td>'
+            f'<td class="sec" style="max-width:250px"><div class="ell">{e["det"]}</div></td>'
+            f'<td><span class="row" style="gap:8px">{thumb(e["img"], 64, 36)}<span class="mut" style="font-size:12px;line-height:1.3">klip 10 dtk<br>3 kam · 3 foto</span></span></td>'
+            f'<td>{sev(e["sev"])}</td><td>{exst(e["st"])}</td><td><span class="row" style="gap:7px">{avatar(e["pic"], 24)}{e["pic"]}</span></td>'
+            f'<td class="mut tn" style="white-space:nowrap">{e["age"]}</td><td>{I("chevron_right", False, 20, "#94a3b8")}</td></tr>')
+    rows.append(f'<tr><td class="tn"><b>EX-1210-011</b></td><td class="tn mut">10 Des</td><td>{sitecode("SMG")}</td><td>{plate("H 1884 OP")}</td>'
+                f'<td><span class="row" style="gap:7px">{I("badge", False, 18, "#64748b")}Plat tidak cocok SJ</span></td>'
+                f'<td class="sec"><div class="ell">ANPR H 1884 OP vs SJ H 1834 OP · fuzzy 1 karakter</div></td>'
+                f'<td><span class="row" style="gap:8px">{thumb("smg_cam1", 64, 36)}<span class="mut" style="font-size:12px;line-height:1.25">snapshot<br>ANPR + SJ</span></span></td>'
+                f'<td>{sev("Low")}</td><td>{exst("Resolved")}</td><td><span class="row" style="gap:7px">{avatar("Yusuf Hidayat", 24)}Yusuf Hidayat</span></td>'
+                f'<td class="mut">auto-match</td><td>{I("chevron_right", False, 20, "#94a3b8")}</td></tr>')
+    table = (f'<table class="tbl exT"><tr><th>ID</th><th>Waktu</th><th>Site</th><th>Plat</th><th>Tipe</th><th>Detail</th><th>Bukti</th>'
+             f'<th>Severity</th><th>Status</th><th>PIC</th><th>Umur</th><th></th></tr>{"".join(rows)}</table>')
+    tabs = ('<div class="tabs"><span>Perlu tindakan <span class="n">3</span></span><span>Resolved <span class="n">2</span></span>'
+            '<span class="on">Semua <span class="n">6</span></span></div>')
+    fl = (f'<div class="row" style="padding:12px 18px;gap:8px">{inp("Cari ID, plat, no. SJ…", "search", True, 300)}{flt("Site ", "Semua")}{flt("Tipe ", "Semua")}'
+          f'{flt("Severity ", "Semua")}{flt("Tanggal ", "10–11 Des 2026", "calendar_today")}<span class="grow"></span><span class="mut" style="font-size:12.5px">6 exception</span></div>')
+    main = f'<div class="card" style="flex:none">{tabs}{fl}<div style="padding:0 6px 4px">{table}</div></div>'
+    by_type = "".join(hbar(a, v, 9, "#64748b", str(v), 170) for a, v in
+                      [("Palet kurang box", 9), ("Confidence rendah", 4), ("Produk tidak sesuai SJ", 3), ("Qty tidak sesuai SJ", 2), ("Plat tidak cocok SJ", 1)])
+    by_site = "".join(hbar(SITES[k][0], v, 9, SITE_COL[k], str(v), 120) for k, v in [("DM1", 8), ("DM2", 6), ("SMG", 5)])
+    by_site += f'<div class="note" style="margin-top:10px">{I("info")}Semua exception lengkap dengan klip 10 dtk dari kamera site + snapshot (RAB fitur 04 & 08).</div>'
+    status = (hbar("Resolved", 16, 19, "#079455", "16", 110) + hbar("In Review", 1, 19, "#d97706", "1", 110) + hbar("Open", 2, 19, "#dc2626", "2", 110)
+              + f'<div class="kv" style="grid-template-columns:150px 1fr;margin-top:12px;row-gap:6px;font-size:13px"><span>Median resolusi</span><b>34 mnt</b>'
+              f'<span>Terlama</span><b>2 j 54 mnt · EX-1211-009</b></div>')
+    bottom = (f'<div style="display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;flex:1;min-height:0">'
+              + card("Exception per tipe", by_type, icon="category", sub="7 hari kerja · 19 kejadian")
+              + card("Exception per site", by_site, icon="warehouse", sub="7 hari kerja")
+              + card("Status & waktu resolusi", status, icon="timer", sub="7 hari kerja") + "</div>")
+    content = (ph("Exceptions", "Selisih dan anomali dari matching engine di 3 site · tiap kejadian dengan klip 10 dtk + snapshot sebagai bukti",
+                  btn("Atur notifikasi", "notifications_active") + btn("Export Excel", "download", "pri"))
+               + f'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;flex:none">{kp}</div>' + main + bottom)
+    return app("exc", "owner", content, extra_css=".exT td{white-space:nowrap}")
+
+
+# ------------------------------------------------------------------ 05 dock admin: one exception, its clip, its resolution
+def p05_exception() -> str:
+    tw = 1000
+    th = round(tw * 9 / 16)
+    vid = tile("ex_cam3", tw, f'{I("movie", True)}CAM-03 · klip event 10 dtk', "trigger 13:58:41",
+               f'{I("error", True, color="#f87171")}P3 lewat garis hitung · 57/60 · 3 box kosong di layer atas',
+               ov_side("ex_cam3", tw, 3, "MK", "57/60 · kurang 3", short=True), th)
+    player = (f'<div class="player"><span class="pbtn">{I("pause", True, 22)}</span>{I("replay_10", False, 24, "#475569")}{I("forward_10", False, 24, "#475569")}'
+              f'<div class="track"><span class="rail"></span><span class="fill" style="width:50%"></span><span class="trig" style="left:50%"><b>trigger</b></span>'
+              f'<span class="knob" style="left:50%"></span><div class="ticks" style="top:20px"><span>13:58:36</span><span>−5 dtk</span><span></span><span>+5 dtk</span><span>13:58:46</span></div></div>'
+              f'<span class="chip" style="height:30px">1×</span>{btn("Snapshot frame", "photo_camera", sm=True)}{btn("Download klip", "download", sm=True)}</div>')
+    sw = "".join(f'<div class="c{" on" if n == "ex_cam3" else ""}">{thumb(n, 236, 133)}<span>{lab}</span></div>' for n, lab in
+                 [("ex_cam1", "CAM-01 · Depan"), ("ex_cam2", "CAM-02 · Belakang"), ("ex_cam3", "CAM-03 · Samping kiri")])
+    sw += (f'<div class="c ph4" style="height:133px;border-width:1.5px">{I("videocam_off", False, 26, "#64748b")}<small style="font-size:11.5px">CAM-04 · belum dikonfigurasi</small></div>')
+    left = card("Rekaman event", f'{vid}{player}<div class="sect" style="margin:14px 0 8px">Sudut kamera · klip tersimpan otomatis per event</div><div class="camsw">{sw}</div>',
+                icon="movie", right=bd("3 klip · 3 snapshot · 64 MB", "slate", "folder"), style="height:100%")
+    det = (f'<div class="kv" style="grid-template-columns:132px 1fr;row-gap:8px;font-size:13px">'
+           f'<span>Sesi</span><span class="tn">LS-DM1-1211-010 · {plate("B 9418 UQT")}</span><span>Surat jalan</span><span class="tn">SJ/DM1/2612/0153</span>'
+           f'<span>Palet</span><span>P3 · {prod("MK")}</span><span>Terhitung</span><span><b class="tn" style="color:#b42318">57 box</b> dari standar 60 · selisih <b style="color:#b42318">−3</b></span>'
+           f'<span>Confidence</span><span class="tn">counting 0,94 · klasifikasi 0,99</span><span>PIC</span><span class="row" style="gap:7px">{avatar("Rina Kusuma", 22)}Rina Kusuma · Admin DM1</span>'
+           f'<span>Bukti</span><span>3 klip 10 dtk · 3 snapshot · {"<span class=" + chr(34) + "lnk" + chr(34) + ">Download ZIP</span>"}</span></div>')
+    detc = card("Detail exception", det, icon="info")
+    opts = [("Top-up 3 box & hitung ulang", "checker menambah box, palet dihitung ulang di CAM-02", True),
+            ("Terima selisih · SJ dikoreksi", "berita acara selisih, SJ revisi diupload", False),
+            ("Salah deteksi (false alarm)", "klip dikirim ke dataset evaluasi & retraining bulanan", False)]
+    radios = "".join(f'<div class="radio{" on" if on else ""}">{I("radio_button_checked" if on else "radio_button_unchecked")}<div><b>{a}</b><small>{b}</small></div></div>' for a, b, on in opts)
+    resol = (f'<div class="col" style="gap:7px">{radios}</div><div class="ta" style="margin-top:10px">Checker cek fisik P3: 3 karton kurang di layer atas, ditambah dari stok gudang.'
+             f'<span class="mut"> | </span></div><div class="row" style="margin-top:10px;gap:8px"><span class="mut" style="font-size:12px">Owner menerima notifikasi saat di-resolve</span>'
+             f'<span class="grow"></span>{btn("Simpan draft", sm=True)}{btn("Resolve", "task_alt", "pri", sm=True)}</div>')
+    resc = card("Resolusi", resol, icon="task_alt")
+    act = card("Aktivitas", tl([
+        ("13:58:41", "#dc2626", "Exception dibuat otomatis", "matching engine · P3 57/60"),
+        ("13:58:43", "#2563eb", "Notifikasi terkirim", "dashboard DM1 & HQ · Telegram owner"),
+        ("14:02:10", "#d97706", "Rina Kusuma membuka & assign diri", "status Open"),
+        ("14:05:33", "#64748b", "Budi Santoso: “Checker cek fisik P3”", "komentar"),
+    ]), icon="history", style="flex:1;min-height:0")
+    title = f'Palet kurang box · P3 Minyakita 57/60 {sev("High")}{exst("Open")}'
+    content = (ph(title, "EX-1211-014 · Daan Mogot 1 · B 9418 UQT · 11 Des 2026 13:58:41 · terdeteksi CAM-03",
+                  btn("Assign", "assignment_ind") + btn("Kirim ke Telegram", "send") + btn("Resolve", "task_alt", "pri"),
+                  crumb=f'Exceptions {I("chevron_right", False, 16)} EX-1211-014')
+               + f'<div style="display:grid;grid-template-columns:1036px 1fr;gap:16px;flex:1;min-height:0">{left}'
+               f'<div class="col" style="gap:16px;min-height:0">{detc}{resc}{act}</div></div>')
+    return app("exc", "admin", content)
+
+
+# ------------------------------------------------------------------ 06 owner: loading history, playback, downloads
+HIST = [
+    ("13:52", "SMG", "H 1834 OP", "SJ/SMG/2612/0087", "MK 8", "240 / 480", "40 mnt*", "Perlu Verifikasi"),
+    ("13:44", "DM2", "B 9682 UEU", "SJ/DM2/2612/0231", "MP 6 · MK 4", "420 / 600", "48 mnt*", "In Progress"),
+    ("13:41", "DM1", "B 9418 UQT", "SJ/DM1/2612/0153", "MK 8 · MP 4", "537 / 720", "51 mnt*", "In Progress"),
+    ("12:58", "DM1", "B 9902 UKM", "SJ/DM1/2612/0152", "MK 12", "720 / 720", "49 mnt", "Sesuai"),
+    ("12:40", "DM2", "B 9310 PKD", "SJ/DM2/2612/0229", "MP 8 · MK 4", "718 / 720", "52 mnt", "Selisih"),
+    ("12:31", "SMG", "H 1592 KL", "SJ/SMG/2612/0085", "MK 6 · MP 4", "600 / 600", "44 mnt", "Sesuai"),
+    ("12:10", "DM1", "B 9233 TFA", "SJ/DM1/2612/0151", "MK 8", "480 / 480", "38 mnt", "Sesuai"),
+    ("12:05", "DM2", "B 9871 UJT", "SJ/DM2/2612/0228", "MK 10", "600 / 600", "45 mnt", "Sesuai"),
+    ("11:47", "DM1", "B 9577 TCK", "SJ/DM1/2612/0150", "MP 8", "480 / 480", "41 mnt", "Sesuai"),
+    ("11:04", "DM1", "B 9045 SYK", "SJ/DM1/2612/0149", "MK 8 · MP 4", "720 / 720", "48 mnt", "Selisih"),
+    ("10:37", "SMG", "H 1708 BA", "SJ/SMG/2612/0084", "MK 12", "720 / 720", "50 mnt", "Sesuai"),
+    ("10:20", "DM1", "B 9764 PQR", "SJ/DM1/2612/0148", "MK 12", "720 / 720", "47 mnt", "Sesuai"),
+    ("09:41", "DM1", "B 9123 KX", "SJ/DM1/2612/0147", "MK 7 · MP 5", "720 / 720", "50 mnt", "Selisih"),
+    ("09:30", "DM2", "B 9536 UFR", "SJ/DM2/2612/0225", "MP 12", "720 / 720", "51 mnt", "Sesuai"),
+    ("09:02", "DM1", "B 9840 TRS", "SJ/DM1/2612/0146", "MK 8", "480 / 480", "40 mnt", "Sesuai"),
+    ("08:41", "SMG", "H 1477 RT", "SJ/SMG/2612/0083", "MK 8 · MP 2", "600 / 600", "46 mnt", "Sesuai"),
+]
+
+
+def p06_history() -> str:
+    search = (f'<div class="card" style="flex:none;padding:14px 18px"><div class="row" style="gap:12px;align-items:flex-end">'
+              f'<div><div class="fl">Plat nomor</div>{inp("mis. B 9045 SYK", "badge", True, 200)}</div>'
+              f'<div><div class="fl">No. surat jalan</div>{inp("SJ/…", "description", True, 220)}</div>'
+              f'<div><div class="fl">Tanggal</div>{inp("11 Des 2026 – 11 Des 2026", "calendar_today", w=260)}</div>'
+              f'<div><div class="fl">Site</div>{inp("Semua site", "warehouse", w=170, right=I("expand_more", False, 18, "#8391a5"))}</div>'
+              f'<div><div class="fl">Hasil</div>{inp("Semua", "rule", w=150, right=I("expand_more", False, 18, "#8391a5"))}</div>'
+              f'{btn("Cari", "search", "pri")}{btn("Reset", None, "ghost")}<span class="grow"></span>'
+              f'<span class="mut" style="font-size:12.5px">{I("info", False, 16)} Pencarian plat toleran 1 karakter (B 9O45 → B 9045)</span></div></div>')
+    rows = []
+    for t, sc, pl, sj, isi, box, dur, r in HIST:
+        on = pl == "B 9045 SYK"
+        rows.append(f'<tr class="{"on" if on else ""}"><td class="tn">{t}</td><td>{sitecode(sc)}</td><td>{plate(pl)}</td><td class="tn">{sj}</td>'
+                    f'<td class="sec">{isi}</td><td class="r tn">{box}</td><td class="tn mut">{dur}</td><td>{res(r)}</td>'
+                    f'<td>{I("movie", False, 18, "#64748b") if r in ("Selisih", "Perlu Verifikasi") else ""}{I("photo_library", False, 18, "#64748b")}</td></tr>')
+    table = (f'<table class="tbl cp"><tr><th>Mulai</th><th>Site</th><th>Plat</th><th>No. surat jalan</th><th>Isi SJ (palet)</th><th class="r">Box AI / SJ</th>'
+             f'<th>Durasi</th><th>Hasil</th><th>Bukti</th></tr>{"".join(rows)}</table>'
+             f'<div class="row" style="padding:10px 12px 0;font-size:12.5px"><span class="mut">1–16 dari 29 sesi · hari ini · * masih berjalan</span><span class="grow"></span>'
+             f'{btn("", "chevron_left", sm=True)}<span class="chip" style="height:30px">1</span><span class="mut">2 3</span>{btn("", "chevron_right", sm=True)}</div>')
+    tcard = card("Sesi loading", table, icon="history", sub="3 site", cb_style="padding:6px 8px 12px", right=btn("Kolom", "view_column", sm=True))
+    tw = 556
+    vid = tile("dm1_cam2_b", tw, f'{I("movie", True)}CAM-02 · klip event', "11:38:12 · 00:04 / 00:10",
+               f'{I("error", True, color="#f87171")}P9 Merah Putih ke-5 · SJ hanya 4 palet MP',
+               ov_rear("dm1_cam2_b", tw, 12, (11, 12), note="12/12 palet · MP 8 + MK 4 ≠ SJ", bad=True))
+    player = (f'<div class="player" style="padding-top:8px"><span class="pbtn" style="width:32px;height:32px">{I("play_arrow", True, 20)}</span>'
+              f'<div class="track"><span class="rail"></span><span class="fill" style="width:40%"></span><span class="trig" style="left:50%"></span><span class="knob" style="left:40%"></span></div>'
+              f'<span class="chip" style="height:28px">CAM-02</span>{I("expand_more", False, 18, "#8391a5")}</div>')
+    mix = ["MP", "MP", "MP", "MP", "MK", "MK", "MK", "MK", "MP", "MP", "MP", "MP"]
+    sjm = ["MK"] * 8 + ["MP"] * 4
+    strip = "".join(f'<span style="background:{"#16a34a" if m == "MK" else "#dc2626"}">P{i + 1}</span>' for i, m in enumerate(mix))
+    strip2 = "".join(f'<span style="background:{"#16a34a" if m == "MK" else "#dc2626"}">{m}</span>' for m in sjm)
+    det = (f'{vid}{player}'
+           f'<div class="sect" style="margin:12px 0 6px">Urutan muat (AI) vs isi surat jalan</div><div class="strip">{strip}</div>'
+           f'<div class="strip exp" style="margin-top:4px">{strip2}</div>'
+           f'<div class="lg" style="margin-top:8px"><span><i class="sw" style="background:#16a34a"></i>Minyakita</span><span><i class="sw" style="background:#dc2626"></i>Merah Putih</span>'
+           f'<span class="mut">baris atas: hasil AI · baris bawah: SJ</span></div>'
+           f'<div class="kv" style="grid-template-columns:118px 1fr;row-gap:6px;font-size:13px;margin-top:10px"><span>Waktu</span><span class="tn">11:04 – 11:52 · 48 mnt</span>'
+           f'<span>Exception</span><span>EX-1211-009 · {exst("In Review")} · Rina Kusuma</span></div>'
+           f'<div class="sect" style="margin:12px 0 6px">Bukti tersimpan</div><div class="row" style="gap:8px">'
+           f'{thumb("dm1_cam1_b", 132, 74)}{thumb("dm1_cam2_b", 132, 74)}{thumb("dm1_cam3", 132, 74, "70% 40%")}'
+           f'<div class="ph4" style="width:132px;height:74px;border-style:solid;background:#2b2f36">{I("description", False, 22, "#cbd5e1")}<small style="font-size:11px">SJ_0149.jpg</small></div></div>'
+           f'<div class="row" style="gap:8px;margin-top:auto">{btn("Snapshot (12)", "photo_library", sm=True)}{btn("Klip event (MP4)", "movie", sm=True)}'
+           f'{btn("Laporan sesi", "picture_as_pdf", sm=True)}</div>')
+    title = f'{plate("B 9045 SYK")} {res("Selisih")}'
+    dcard = card(title, det, right='<span class="tn">SJ/DM1/2612/0149</span>', style="height:100%", cb_style="display:flex;flex-direction:column;flex:1")
+    content = (ph("Riwayat Loading", "Cari per armada berdasarkan plat, tanggal, atau no. surat jalan · playback klip event · download snapshot dan rekaman",
+                  btn("Export Excel", "download"))
+               + search + f'<div style="display:grid;grid-template-columns:1fr 592px;gap:16px;flex:1;min-height:0">{tcard}{dcard}</div>')
+    return app("history", "owner", content)
+
+
+# ------------------------------------------------------------------ 07 owner: the daily report and its exports
+def chart_line(w: int = 560, h: int = 170) -> str:
+    pts = [("3 Des", 90.0), ("4 Des", 92.3), ("7 Des", 89.7), ("8 Des", 93.1), ("9 Des", 91.7), ("10 Des", 92.6), ("11 Des", 88.5)]
+    pl, pb, pt = 34, 24, 14
+    pw, ph_ = w - pl - 16, h - pb - pt
+    lo, hi = 85, 95
+    out = []
+    for v in (85, 90, 95):
+        y = pt + ph_ - ph_ * (v - lo) / (hi - lo)
+        out.append(f'<line class="gl" x1="{pl}" x2="{w - 6}" y1="{y:.1f}" y2="{y:.1f}"/><text class="ax" x="{pl - 8}" y="{y + 4:.1f}" text-anchor="end">{v}%</text>')
+    xy = []
+    for i, (lab, v) in enumerate(pts):
+        x = pl + pw * i / (len(pts) - 1)
+        y = pt + ph_ - ph_ * (v - lo) / (hi - lo)
+        xy.append((x, y, lab, v))
+    out.append('<polyline fill="none" stroke="#2563eb" stroke-width="2" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y, _, _ in xy) + '"/>')
+    for i, (x, y, lab, v) in enumerate(xy):
+        last = i == len(xy) - 1
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{5 if last else 4}" fill="{"#fff" if last else "#2563eb"}" stroke="#2563eb" stroke-width="2"/>')
+        out.append(f'<text class="ax" x="{x:.1f}" y="{pt + ph_ + 17}" text-anchor="middle">{lab}</text>')
+        if last or i == 3:
+            out.append(f'<text x="{x - (10 if last else 0):.1f}" y="{y - 10:.1f}" text-anchor="{"end" if last else "middle"}" font-size="12" font-weight="600" fill="#0f172a">{num(v, 1)}%{" · berjalan" if last else ""}</text>')
+    return f'<div class="chart"><svg width="{w}" height="{h}">{"".join(out)}</svg></div>'
+
+
+def p07_reports() -> str:
+    stats = [("Truk", "29", "26 selesai"), ("Palet", "208", "3 site"), ("Box SJ", "12.480", ""), ("Box AI", "12.475", "−5"),
+             ("Match rate", "88,5%", "23/26"), ("Exception", "5", "3 open")]
+    sm = "".join(f'<div><small>{a}</small><b class="tn">{b}</b> <small style="display:inline">{c}</small></div>' for a, b, c in stats)
+    site_rows = [("DM1", 10, 9, 81, 4860, 4857, -3, "7/9", "77,8%", "2 / 3"), ("DM2", 12, 11, 86, 5160, 5158, -2, "10/11", "90,9%", "0 / 1"),
+                 ("SMG", 7, 6, 41, 2460, 2460, 0, "6/6", "100%", "1 / 1")]
+    tr = "".join(f'<tr><td>{sitecode(s)}</td><td class="r tn">{a}</td><td class="r tn">{b}</td><td class="r tn">{c}</td><td class="r tn">{num(d)}</td>'
+                 f'<td class="r tn">{num(e)}</td><td class="r tn" style="color:{"#b42318" if f else "inherit"}">{f if f else 0}</td><td class="r tn">{g}</td>'
+                 f'<td class="r tn"><b>{h_}</b></td><td class="r tn">{x}</td></tr>' for s, a, b, c, d, e, f, g, h_, x in site_rows)
+    tr += ('<tr><td><b>Total</b></td><td class="r tn"><b>29</b></td><td class="r tn"><b>26</b></td><td class="r tn"><b>208</b></td><td class="r tn"><b>12.480</b></td>'
+           '<td class="r tn"><b>12.475</b></td><td class="r tn" style="color:#b42318"><b>−5</b></td><td class="r tn"><b>23/26</b></td><td class="r tn"><b>88,5%</b></td><td class="r tn"><b>3 / 5</b></td></tr>')
+    stab = (f'<table class="tbl cp"><tr><th>Site</th><th class="r">Truk</th><th class="r">Selesai</th><th class="r">Palet</th><th class="r">Box SJ</th>'
+            f'<th class="r">Box AI</th><th class="r">Selisih</th><th class="r">Sesuai</th><th class="r">Match rate</th><th class="r">Exception open/total</th></tr>{tr}</table>')
+    prow = [("Minyakita", 2937, 3000, 1980), ("Merah Putih", 1920, 2158, 480)]
+    ptr = "".join(f'<tr><td>{prod("MK" if n == "Minyakita" else "MP")}</td><td class="r tn">{num(a)}</td><td class="r tn">{num(b)}</td><td class="r tn">{num(c)}</td>'
+                  f'<td class="r tn"><b>{num(a + b + c)}</b></td></tr>' for n, a, b, c in prow)
+    ptab = f'<table class="tbl cp"><tr><th>Produk (box AI)</th><th class="r">DM1</th><th class="r">DM2</th><th class="r">SMG</th><th class="r">Total</th></tr>{ptr}</table>'
+    rep = (f'<div class="ministat" style="grid-template-columns:repeat(6,1fr)">{sm}</div>'
+           f'<div class="sect" style="margin:16px 0 6px">Per site</div>{stab}'
+           f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px"><div><div class="sect">Per produk</div>{ptab}</div>'
+           f'<div><div class="sect">Match rate 7 hari kerja</div>{chart_line(470, 150)}</div></div>'
+           f'<div class="sect" style="margin:16px 0 6px">Exception hari ini</div>'
+           f'<table class="tbl cp exT"><tr><th>ID</th><th>Jam</th><th>Site</th><th>Plat</th><th>Tipe</th><th>Detail</th><th>Status</th></tr>'
+           + "".join(f'<tr><td class="tn">{e["id"]}</td><td class="tn">{e["t"]}</td><td>{sitecode(e["site"])}</td><td class="tn">{e["plate"]}</td>'
+                     f'<td>{e["typ"]}</td><td class="sec">{e["det"]}</td><td>{exst(e["st"])}</td></tr>' for e in EXC) + '</table>'
+           f'<div class="note" style="margin-top:12px">{I("monitor_heart")}Sistem: 9/9 kamera aktif · SMG CAM-03 18 fps sejak 13:05 (tiket support dibuka) · '
+           f'backup PostgreSQL 02:00 OK di 3 site.</div>')
+    left = card("Laporan Harian Loading · Jumat, 11 Des 2026", rep, icon="summarize",
+                right=bd("Sementara · s.d. 14:32", "amber", "schedule"), style="height:100%")
+    sched = [("Laporan harian", "Tiap hari kerja · 18:00", "Excel + PDF · Telegram owner", True),
+             ("Rekap mingguan", "Senin · 07:30", "PDF · Telegram owner", True),
+             ("Rekap bulanan", "Tanggal 1 · 07:30", "Excel · download saja", False)]
+    sc = "".join(f'<div class="exrow"><span class="it {"blue" if on else "slate"}">{I("event_repeat", True)}</span><div class="grow"><div class="t1">{a}</div>'
+                 f'<div class="t2">{b} · {c}</div></div>{tg(on)}</div>' for a, b, c, on in sched)
+    schedc = card("Jadwal kirim otomatis", sc, icon="schedule_send", right=btn("Tambah", "add", sm=True))
+    xl_rows = [("LS-DM1-1211-010", "DM1", "B 9418 UQT", "0153", "720", "537", "In Progress"),
+               ("LS-DM2-1211-012", "DM2", "B 9682 UEU", "0231", "600", "420", "In Progress"),
+               ("LS-DM1-1211-009", "DM1", "B 9902 UKM", "0152", "720", "720", "Sesuai"),
+               ("LS-DM2-1211-011", "DM2", "B 9310 PKD", "0229", "720", "718", "Selisih")]
+    xr = "".join(f'<tr><td class="rn">{i + 2}</td>' + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for i, r in enumerate(xl_rows))
+    xl = (f'<div class="xl"><table><tr><th class="rn"></th><th>A · ID sesi</th><th>B · Site</th><th>C · Plat</th><th>D · SJ</th><th>E · Box SJ</th><th>F · Box AI</th><th>G · Hasil</th></tr>{xr}</table>'
+          f'<div class="xltabs"><span>Ringkasan</span><span class="on">Sesi Loading</span><span>Detail Palet</span><span>Exception</span><span>Sistem</span></div></div>'
+          f'<div class="mut" style="font-size:12px;margin-top:8px">5 sheet · 29 sesi · 208 palet · 5 exception · tautan klip & snapshot per baris</div>')
+    xlc = card("Isi file Excel", xl, icon="table_view")
+    files = [("XLS", "#15803d", "Laporan_Harian_2026-12-10.xlsx", "Kam 10 Des · 18:00 · 64 KB · terkirim ke Telegram"),
+             ("PDF", "#b42318", "Laporan_Harian_2026-12-10.pdf", "Kam 10 Des · 18:00 · 212 KB · terkirim ke Telegram"),
+             ("XLS", "#15803d", "Laporan_Harian_2026-12-09.xlsx", "Rab 9 Des · 18:00 · 61 KB · terkirim ke Telegram"),
+             ("PDF", "#b42318", "Rekap_Mingguan_2026-W49.pdf", "Sen 7 Des · 07:30 · 388 KB · terkirim ke Telegram")]
+    fl = "".join(f'<div class="file"><span class="fi" style="background:{c}">{t}</span><div class="grow"><b style="font-weight:600">{n}</b>'
+                 f'<div class="mut" style="font-size:12px">{d}</div></div>{I("download", False, 20, "#64748b")}</div>' for t, c, n, d in files)
+    filec = card("Riwayat export", fl, icon="folder", style="flex:1;min-height:0")
+    content = (ph("Reports", "Laporan harian loading 3 site · export Excel & PDF · kirim terjadwal ke Telegram owner",
+                  seg(["Harian", "Mingguan", "Bulanan"]) + flt("Tanggal ", "11 Des 2026", "calendar_today") + btn("Export PDF", "picture_as_pdf")
+                  + btn("Export Excel", "table_view", "pri"))
+               + f'<div style="display:grid;grid-template-columns:1fr 560px;gap:16px;flex:1;min-height:0">{left}'
+               f'<div class="col" style="gap:16px;min-height:0">{schedc}{xlc}{filec}</div></div>')
+    return app("reports", "owner", content, extra_css=".exT td{white-space:nowrap}")
+
+
+# ------------------------------------------------------------------ build
+def fetch_icons() -> None:
+    """Material Symbols Rounded, only the glyphs the pages use (Apache 2.0), from Google Fonts."""
+    for fill, name in ((False, "Line"), (True, "Fill")):
+        names = ",".join(sorted(USED[fill]))
+        url = ("https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,"
+               f"{int(fill)},0&icon_names={names}&display=block")
+        req = urllib.request.Request(url, headers={"User-Agent": "Wget/1.21"})
+        css = urllib.request.urlopen(req, timeout=60).read().decode()
+        font_url = css.split("url(")[1].split(")")[0]
+        data = urllib.request.urlopen(urllib.request.Request(font_url, headers={"User-Agent": "Wget/1.21"}), timeout=60).read()
+        (FONTS / f"MaterialSymbolsRounded-{name}.ttf").write_bytes(data)
+        print(f"icons {name}: {len(USED[fill])} glyphs, {len(data) // 1024} KB")
+
+
+PAGES = [
+    ("01_owner_overview", p01_overview),
+    ("02_live_monitoring", p02_live),
+    ("03_loading_session", p03_session),
+    ("04_exceptions", p04_exceptions),
+    ("05_exception_detail", p05_exception),
+    ("06_riwayat_loading", p06_history),
+    ("07_reports", p07_reports),
+]
+
+
+def main(argv: list[str]) -> int:
+    HTML.mkdir(exist_ok=True)
+    want = [a for a in argv if not a.startswith("--")]
+    for slug, fn in PAGES:
+        page = fn()                      # every page, so the icon subset covers all of them
+        if want and not any(slug.startswith(w) for w in want):
+            continue
+        (HTML / f"{slug}.html").write_text(page)
+        print("html", slug)
+    if "--icons" in argv:
+        fetch_icons()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

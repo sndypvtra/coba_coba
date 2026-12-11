@@ -482,11 +482,12 @@ for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 12; d[i] += n; d
 g.putImageData(img, 0, 0);
 const vg = g.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.95); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');
 g.fillStyle = vg; g.fillRect(0, 0, W, H);
-g.font = `bold ${Math.round(H / 30)}px Liberation Mono, monospace`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#f1f1f1';
-g.strokeText(STAMP, 18, H / 30 + 14); g.fillText(STAMP, 18, H / 30 + 14);
-g.strokeText(`${SITE}  ${V.name}`, 18, H - 20); g.fillText(`${SITE}  ${V.name}`, 18, H - 20);
-g.font = `bold ${Math.round(H / 48)}px Liberation Mono, monospace`; g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,.75)';
-g.strokeText('ILUSTRASI 3D', W - 18, H / 30 + 10); g.fillText('ILUSTRASI 3D', W - 18, H / 30 + 10);
+g.font = `bold ${Math.round(H / 32)}px Liberation Mono, monospace`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.fillStyle = '#f1f1f1';
+g.textAlign = 'right';
+g.strokeText(STAMP, W - 18, H / 32 + 14); g.fillText(STAMP, W - 18, H / 32 + 14);
+g.strokeText(`${SITE}  ${V.name}`, W - 18, 2 * H / 32 + 22); g.fillText(`${SITE}  ${V.name}`, W - 18, 2 * H / 32 + 22);
+g.font = `bold ${Math.round(H / 48)}px Liberation Mono, monospace`; g.fillStyle = 'rgba(255,255,255,.75)';
+g.strokeText('ILUSTRASI 3D', W - 18, H - 16); g.fillText('ILUSTRASI 3D', W - 18, H - 16);
 window.__meta = META; window.__done = true;
 </script>
 </body>
