@@ -1035,23 +1035,23 @@ def p05_exception() -> str:
 
 
 # ------------------------------------------------------------------ 06 owner: loading history, playback, downloads
-HIST = [
+HIST = [   # the 16 latest of the 29 sessions today; one dock per site, so a site's sessions never overlap
     ("13:52", "SMG", "H 1834 OP", "SJ/SMG/2612/0087", "MK 8", "240 / 480", "40 mnt*", "Perlu Verifikasi"),
     ("13:44", "DM2", "B 9682 UEU", "SJ/DM2/2612/0231", "MP 6 · MK 4", "420 / 600", "48 mnt*", "In Progress"),
     ("13:41", "DM1", "B 9418 UQT", "SJ/DM1/2612/0153", "MK 8 · MP 4", "537 / 720", "51 mnt*", "In Progress"),
-    ("12:58", "DM1", "B 9902 UKM", "SJ/DM1/2612/0152", "MK 12", "720 / 720", "49 mnt", "Sesuai"),
-    ("12:40", "DM2", "B 9310 PKD", "SJ/DM2/2612/0229", "MP 8 · MK 4", "718 / 720", "52 mnt", "Selisih"),
-    ("12:31", "SMG", "H 1592 KL", "SJ/SMG/2612/0085", "MK 6 · MP 4", "600 / 600", "44 mnt", "Sesuai"),
-    ("12:10", "DM1", "B 9233 TFA", "SJ/DM1/2612/0151", "MK 8", "480 / 480", "38 mnt", "Sesuai"),
-    ("12:05", "DM2", "B 9871 UJT", "SJ/DM2/2612/0228", "MK 10", "600 / 600", "45 mnt", "Sesuai"),
-    ("11:47", "DM1", "B 9577 TCK", "SJ/DM1/2612/0150", "MP 8", "480 / 480", "41 mnt", "Sesuai"),
+    ("13:05", "SMG", "H 1621 TB", "SJ/SMG/2612/0086", "MK 8", "480 / 480", "42 mnt", "Sesuai"),
+    ("12:58", "DM1", "B 9902 UKM", "SJ/DM1/2612/0152", "MK 8", "480 / 480", "40 mnt", "Sesuai"),
+    ("12:40", "DM2", "B 9310 PKD", "SJ/DM2/2612/0230", "MP 8 · MK 4", "718 / 720", "62 mnt", "Selisih"),
+    ("12:31", "SMG", "H 1592 KL", "SJ/SMG/2612/0085", "MK 6", "360 / 360", "30 mnt", "Sesuai"),
+    ("12:10", "DM1", "B 9233 TFA", "SJ/DM1/2612/0151", "MK 8", "480 / 480", "44 mnt", "Sesuai"),
+    ("12:05", "DM2", "B 9871 UJT", "SJ/DM2/2612/0229", "MK 6", "360 / 360", "32 mnt", "Sesuai"),
+    ("11:55", "DM1", "B 9577 TCK", "SJ/DM1/2612/0150", "MP 2", "120 / 120", "12 mnt", "Sesuai"),
+    ("11:50", "DM2", "B 9203 UKF", "SJ/DM2/2612/0228", "MP 2", "120 / 120", "12 mnt", "Sesuai"),
+    ("11:47", "SMG", "H 1745 SA", "SJ/SMG/2612/0084", "MK 6 · MP 2", "480 / 480", "40 mnt", "Sesuai"),
+    ("11:08", "DM2", "B 9655 TJA", "SJ/DM2/2612/0227", "MK 6 · MP 2", "480 / 480", "40 mnt", "Sesuai"),
     ("11:04", "DM1", "B 9045 SYK", "SJ/DM1/2612/0149", "MK 8 · MP 4", "720 / 720", "48 mnt", "Selisih"),
-    ("10:37", "SMG", "H 1708 BA", "SJ/SMG/2612/0084", "MK 12", "720 / 720", "50 mnt", "Sesuai"),
-    ("10:20", "DM1", "B 9764 PQR", "SJ/DM1/2612/0148", "MK 12", "720 / 720", "47 mnt", "Sesuai"),
-    ("09:41", "DM1", "B 9123 KX", "SJ/DM1/2612/0147", "MK 7 · MP 5", "720 / 720", "50 mnt", "Selisih"),
-    ("09:30", "DM2", "B 9536 UFR", "SJ/DM2/2612/0225", "MP 12", "720 / 720", "51 mnt", "Sesuai"),
-    ("09:02", "DM1", "B 9840 TRS", "SJ/DM1/2612/0146", "MK 8", "480 / 480", "40 mnt", "Sesuai"),
-    ("08:41", "SMG", "H 1477 RT", "SJ/SMG/2612/0083", "MK 8 · MP 2", "600 / 600", "46 mnt", "Sesuai"),
+    ("10:37", "SMG", "H 1708 BA", "SJ/SMG/2612/0083", "MK 12", "720 / 720", "50 mnt", "Sesuai"),
+    ("10:20", "DM1", "B 9764 PQR", "SJ/DM1/2612/0148", "MK 8", "480 / 480", "40 mnt", "Sesuai"),
 ]
 
 
@@ -1168,8 +1168,8 @@ def p07_reports() -> str:
     schedc = card("Jadwal kirim otomatis", sc, icon="schedule_send", right=btn("Tambah", "add", sm=True))
     xl_rows = [("LS-DM1-1211-010", "DM1", "B 9418 UQT", "0153", "720", "537", "In Progress"),
                ("LS-DM2-1211-012", "DM2", "B 9682 UEU", "0231", "600", "420", "In Progress"),
-               ("LS-DM1-1211-009", "DM1", "B 9902 UKM", "0152", "720", "720", "Sesuai"),
-               ("LS-DM2-1211-011", "DM2", "B 9310 PKD", "0229", "720", "718", "Selisih")]
+               ("LS-DM1-1211-009", "DM1", "B 9902 UKM", "0152", "480", "480", "Sesuai"),
+               ("LS-DM2-1211-011", "DM2", "B 9310 PKD", "0230", "720", "718", "Selisih")]
     xr = "".join(f'<tr><td class="rn">{i + 2}</td>' + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for i, r in enumerate(xl_rows))
     xl = (f'<div class="xl"><table><tr><th class="rn"></th><th>A · ID sesi</th><th>B · Site</th><th>C · Plat</th><th>D · SJ</th><th>E · Box SJ</th><th>F · Box AI</th><th>G · Hasil</th></tr>{xr}</table>'
           f'<div class="xltabs"><span>Ringkasan</span><span class="on">Sesi Loading</span><span>Detail Palet</span><span>Exception</span><span>Sistem</span></div></div>'
@@ -1190,6 +1190,455 @@ def p07_reports() -> str:
     return app("reports", "owner", content, extra_css=".exT td{white-space:nowrap}")
 
 
+CSS += r"""
+.mx{width:100%;border-collapse:collapse}
+.mx th{font-size:12px;color:var(--text-3);font-weight:600;text-align:center;padding:8px 6px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.mx th:first-child{text-align:left;padding-left:12px}
+.mx td{padding:7px 6px;border-bottom:1px solid var(--hair);font-size:13px;text-align:center;vertical-align:middle}
+.mx td:first-child{text-align:left;padding-left:12px}
+.mx td small{display:block;font-size:11px;color:var(--text-3);line-height:1.2}
+.lv{font-size:16px;line-height:1}
+.code{display:inline-flex;font-size:10.5px;font-weight:700;color:#475569;background:#eef1f5;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:1px;letter-spacing:.02em}
+.code.add{color:#7c2d12;background:#ffedd5}
+.camcard{border:1px solid var(--border);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.camcard.on{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+.camcard.empty{border-style:dashed;background:var(--surface-2)}
+.camcard .t1{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.camcard .t2{font-size:12px;color:var(--text-3)}
+.fr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--hair);font-size:13px}
+.fr:last-child{border-bottom:none}
+.fr small{display:block;color:var(--text-3);font-size:11.5px}
+.val{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--border-2);border-radius:7px;font-weight:600;font-size:13px;background:var(--surface);white-space:nowrap}
+.gauge{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.gauge>div{border:1px solid var(--hair);background:var(--surface-2);border-radius:9px;padding:7px 9px}
+.gauge small{display:block;font-size:11px;color:var(--text-3)}
+.gauge b{font-size:15px;font-weight:600}
+.fps{display:grid;grid-template-columns:62px 1fr 56px;align-items:center;gap:8px;font-size:12.5px;height:22px}
+.fps i{display:block;height:8px;border-radius:0 4px 4px 0}
+.dots{display:grid;grid-template-columns:60px repeat(7,1fr);gap:6px;align-items:center;font-size:12px}
+.dots .d{height:22px;border-radius:6px;display:grid;place-items:center;color:#fff}
+.dots .d .i{font-size:15px}
+/* Telegram */
+.tgh{height:58px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid #e6e6e6;flex:none}
+.tgh .ava{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#60a5fa,#2563eb);display:grid;place-items:center;color:#fff;flex:none}
+.tgh b{font-size:15px;display:block;line-height:1.2}
+.tgh small{font-size:12px;color:#8a96a3}
+.tgbg>*{flex:none}
+.tgbg{flex:1;min-height:0;background:#cfdcc0;background-image:radial-gradient(rgba(255,255,255,.22) 2px,transparent 2.5px),radial-gradient(rgba(70,100,60,.10) 2px,transparent 2.5px);background-size:26px 26px,26px 26px;background-position:0 0,13px 13px;padding:10px 9px;display:flex;flex-direction:column;gap:7px;overflow:hidden;justify-content:flex-end}
+.daysep{align-self:center;background:rgba(60,80,50,.35);color:#fff;font-size:11.5px;font-weight:600;border-radius:10px;padding:2px 9px}
+.bub{background:#fff;border-radius:13px 13px 13px 4px;padding:7px 10px 5px;font-size:12.6px;line-height:1.38;color:#111;max-width:316px;box-shadow:0 1px 1px rgba(0,0,0,.12);white-space:pre-line;position:relative}
+.bub .tm{float:right;font-size:10.5px;color:#8a96a3;margin:6px 0 -2px 8px}
+.bub b{font-weight:700}
+.bub.media{padding:3px;overflow:hidden}
+.bub.media .cap{padding:5px 7px 3px}
+.alb{display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:11px;overflow:hidden}
+.alb .big{grid-column:1/3;position:relative;height:160px;overflow:hidden}
+.alb .sm{height:74px;position:relative;overflow:hidden}
+.alb img{width:100%;height:100%;object-fit:cover;display:block}
+.alb svg{position:absolute;inset:0;width:100%;height:100%}
+.ik{display:grid;grid-template-columns:1fr 1fr;gap:3px;max-width:316px}
+.ik span{background:rgba(60,85,50,.42);color:#fff;font-size:12px;font-weight:600;border-radius:9px;height:32px;display:grid;place-items:center;white-space:nowrap}
+.ik span.w{grid-column:1/3}
+.docb{display:flex;gap:9px;align-items:center;padding:4px 2px}
+.docb .fi{width:40px;height:40px;border-radius:50%}
+.docb b{font-size:12.6px;display:block}
+.docb small{font-size:11px;color:#8a96a3}
+.tgin{height:52px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 12px;color:#8a96a3;font-size:14px;flex:none}
+.tgin .menu{background:#3a8ee6;color:#fff;border-radius:16px;font-size:12px;font-weight:600;padding:5px 10px;display:flex;align-items:center;gap:4px}
+"""
+
+
+# ------------------------------------------------------------------ 08 owner: users and what each role may do
+def p08_users() -> str:
+    users = [("Hendra Wijaya", "hendra.w", "Owner", "Semua site · HQ DM2", "—", "Web + Telegram", "2 mnt lalu", True),
+             ("Rina Kusuma", "rina.k", "Admin", "Daan Mogot 1", "Shift 1", "Web", "aktif sekarang", True),
+             ("Dewi Lestari", "dewi.l", "Admin", "Daan Mogot 2", "Shift 1", "Web", "14 mnt lalu", True),
+             ("Yusuf Hidayat", "yusuf.h", "Admin", "Semarang", "Shift 1", "Web", "6 mnt lalu", True),
+             ("Budi Santoso", "budi.s", "Operator", "Daan Mogot 1", "Shift 1", "Web · tablet dock", "aktif sekarang", True),
+             ("Agus Prasetyo", "agus.p", "Operator", "Daan Mogot 1", "Shift 2", "Web · tablet dock", "kemarin 22:10", True),
+             ("Fajar Nugroho", "fajar.n", "Operator", "Daan Mogot 2", "Shift 1", "Web · tablet dock", "aktif sekarang", True),
+             ("Siti Rahma", "siti.r", "Operator", "Semarang", "Shift 1", "Web · tablet dock", "aktif sekarang", True),
+             ("Rudi Hartono", "rudi.h", "Operator", "Daan Mogot 2", "Shift 2", "Web", "1 Des 2026", False)]
+    tone = {"Owner": "violet", "Admin": "blue", "Operator": "slate"}
+    icon = {"Owner": "shield_person", "Admin": "admin_panel_settings", "Operator": "engineering"}
+    rows = "".join(
+        f'<tr style="{"" if on else "opacity:.55"}"><td><span class="row" style="gap:10px">{avatar(n, 30)}<span><b style="font-weight:600">{n}</b>'
+        f'<span class="mut" style="display:block;font-size:12px">{u}</span></span></span></td><td>{bd(r, tone[r], icon[r])}</td><td>{s_}</td><td class="sec">{sh}</td>'
+        f'<td class="sec">{ac}</td><td class="mut">{ll}</td><td>{st("Aktif", "#079455") if on else st("Nonaktif", "#94a3b8")}</td>'
+        f'<td>{I("more_vert", False, 20, "#94a3b8")}</td></tr>'
+        for n, u, r, s_, sh, ac, ll, on in users)
+    table = (f'<table class="tbl exT"><tr><th>Nama</th><th>Role</th><th>Site</th><th>Shift</th><th>Akses</th><th>Login terakhir</th><th>Status</th><th></th></tr>{rows}</table>')
+    tabs = ('<div class="tabs"><span class="on">Semua <span class="n">9</span></span><span>Owner <span class="n">1</span></span>'
+            '<span>Admin <span class="n">3</span></span><span>Operator <span class="n">5</span></span></div>')
+    left = (f'<div class="card" style="flex:none">{tabs}<div class="row" style="padding:12px 18px;gap:8px">{inp("Cari nama atau username…", "search", True, 280)}'
+            f'{flt("Site ", "Semua")}{flt("Status ", "Semua")}</div><div style="padding:0 6px 6px">{table}</div></div>')
+    pol = [("Password", "min. 10 karakter · wajib ganti tiap 180 hari"), ("Sesi login", "logout otomatis 12 jam · 1 perangkat per operator"),
+           ("Gagal login", "akun terkunci 15 mnt setelah 5x gagal"), ("Akses jaringan", "hanya dari LAN site / VPN HQ")]
+    polc = card("Keamanan akun", '<div class="kv" style="grid-template-columns:140px 1fr;row-gap:8px;font-size:13px">'
+                + "".join(f"<span>{a}</span><span>{b}</span>" for a, b in pol) + "</div>", icon="lock", style="flex:1;min-height:0")
+    actc = card("Aktivitas akun terbaru", tl([
+        ("14:02", "#2563eb", "Rina Kusuma login", "Daan Mogot 1 · web"),
+        ("09:15", "#d97706", "Dewi Lestari reset password Fajar Nugroho", "Daan Mogot 2"),
+        ("1 Des", "#64748b", "Rudi Hartono dinonaktifkan", "oleh Dewi Lestari · pindah tugas"),
+    ]), icon="manage_accounts", style="flex:1;min-height:0")
+    polc = f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1;min-height:0">{polc}{actc}</div>'
+    F, P, V, N = (I("check_circle", True, 18, "#079455"), I("radio_button_partial", True, 18, "#d97706"),
+                  I("visibility", False, 18, "#64748b"), '<span class="mut">—</span>')
+    mx = [("Overview multi-site", "F07 F10", (F, "semua site"), (P, "site sendiri"), (N, "")),
+          ("Live monitoring", "F01–F03 F05", (F, "12 kamera"), (F, "site"), (F, "site")),
+          ("Sesi loading & upload SJ", "F06", (V, ""), (F, ""), (F, "")),
+          ("Verifikasi OCR & matching", "F07", (V, ""), (F, ""), (P, "OCR saja")),
+          ("Exceptions", "F04 F08", (F, "approve"), (F, "resolve"), (P, "lihat + komentar")),
+          ("Riwayat, playback, download", "F09", (F, ""), (F, "site"), (P, "lihat")),
+          ("Reports & export Excel", "F10", (F, ""), (F, "site"), (N, "")),
+          ("Kamera, zona, loading rules", "F02 F03", (V, ""), (F, "site"), (N, "")),
+          ("Users & roles", "F11", (F, "semua"), (P, "operator site"), (N, "")),
+          ("Notifikasi Telegram", "tambahan", (F, ""), (N, ""), (N, "")),
+          ("System health & backup", "F12", (F, ""), (P, "site"), (N, ""))]
+    mrows = "".join(
+        f'<tr><td>{a}<span class="code{" add" if c == "tambahan" else ""}">{c}</span></td>'
+        + "".join(f"<td>{x}{f'<small>{y}</small>' if y else ''}</td>" for x, y in cols) + "</tr>"
+        for a, c, *cols in mx)
+    matrix = (f'<table class="mx"><tr><th>Fitur</th><th>{bd("Owner", "violet", "shield_person")}</th><th>{bd("Admin", "blue", "admin_panel_settings")}</th>'
+              f'<th>{bd("Operator", "slate", "engineering")}</th></tr>{mrows}</table>'
+              f'<div class="lg" style="margin-top:12px"><span>{F} penuh</span><span>{P} terbatas</span><span>{V} lihat saja</span><span>{N} tidak ada</span></div>'
+              f'<div class="banner amber" style="margin-top:12px;font-size:12.5px">{I("info", True, 18)}<div>RAB fitur 11: role <b>Admin</b> & <b>Operator</b>. '
+              f'Role <b>Owner</b> (lihat semua site + Telegram) adalah tambahan untuk kebutuhan HQ.</div></div>')
+    right = card("Hak akses per role", matrix, icon="admin_panel_settings", cb_style="padding:10px 12px 14px", style="height:100%")
+    content = (ph("Users & Roles", "Akun per site · role Admin & Operator sesuai RAB, ditambah role Owner untuk HQ Daan Mogot 2",
+                  btn("Audit log", "history") + btn("Tambah user", "person_add", "pri"))
+               + f'<div style="display:grid;grid-template-columns:1fr 640px;gap:16px;flex:1;min-height:0">'
+               f'<div class="col" style="gap:16px;min-height:0">{left}{polc}</div>{right}</div>')
+    return app("users", "owner", content, extra_css=".exT td{white-space:nowrap}")
+
+
+# ------------------------------------------------------------------ 09 dock admin: cameras, the counting line and zones, the rules
+def plan_overlay(k: float = 1.0) -> str:
+    """The plan with each camera's place and view drawn on it (plan picture units, 1280 x 720)."""
+    import math
+    o = meta("dm1_plan")
+    cols = {"1": BLUE_C, "2": OK_C, "3": AMB_C}
+    names = {"1": "CAM-01 · 3,5 m", "2": "CAM-02 · 3,9 m", "3": "CAM-03 · 3 m"}
+    s = [f'<rect x="0" y="0" width="1280" height="{o["points"]["dinding"][1] - 4}" fill="#1e3a8a" fill-opacity=".10"/>',
+         f'<text x="16" y="{o["points"]["dinding"][1] - 16}" font-size="{22 * k:.0f}" font-weight="700" fill="#1e3a8a" font-family="Inter">GUDANG</text>',
+         f'<text x="16" y="{o["points"]["dinding"][1] + 26 * k:.0f}" font-size="{17 * k:.0f}" font-weight="700" fill="#334155" font-family="Inter">DINDING</text>',
+         f'<text x="16" y="{o["points"]["wall"][1] + 30 * k:.0f}" font-size="{17 * k:.0f}" font-weight="700" fill="#334155" font-family="Inter">TEMBOK 4,5 m</text>']
+    for key, c in o["cams"].items():
+        (px, py), (ax, ay) = c["pos"], c["at"]
+        ang = math.atan2(ay - py, ax - px)
+        half = math.radians(c["fov"] * 0.8)
+        L = 300
+        pts = [(px, py), (px + L * math.cos(ang - half), py + L * math.sin(ang - half)), (px + L * math.cos(ang + half), py + L * math.sin(ang + half))]
+        s.append(f'<polygon points="{" ".join(f"{x:.0f},{y:.0f}" for x, y in pts)}" fill="{cols[key]}" fill-opacity=".18" stroke="{cols[key]}" stroke-opacity=".7" stroke-width="{2 * k:.1f}"/>')
+        s.append(f'<circle cx="{px}" cy="{py}" r="{12 * k:.0f}" fill="{cols[key]}" stroke="#fff" stroke-width="{3 * k:.0f}"/>')
+        dy = 24 * k if key != "1" else -34 * k
+        s.append(tag(px + (16 * k if key != "2" else -16 * k), py + dy if key != "3" else py - 20 * k, names[key], cols[key], k, up=key != "2", right=key == "2"))
+    gx, gy = o["points"]["gate"]
+    s.append(tag(gx, gy - 14 * k, "GERBANG · terbuka ke CAM-03", "#334155", k, right=False))
+    (rx, ry), (cx_, cy_) = o["points"]["rear"], o["points"]["cab"]
+    s.append(tag(cx_ - 20 * k, cy_ + 50 * k, "truk · kabin di utara", "#334155", k, up=False, size=12))
+    return svg(s)
+
+
+def p09_cameras() -> str:
+    cams = [("CAM-01", "Depan · ANPR", "DINDING ujung depan · tinggi 3,5 m", "1080p · H.265 · 27 fps", "on_", False),
+            ("CAM-02", "Belakang · counting", "DINDING, ±3 m lewat gerbang · 3,9 m", "1080p · H.265 · 27 fps", "on_", False),
+            ("CAM-03", "Samping kiri · counting + klasifikasi", "Tembok 4,5 m · tinggi 3 m · 5 m dari truk", "1080p · H.265 · 28 fps", "on_", True)]
+    cl = "".join(f'<div class="camcard{" on" if sel else ""}"><div class="t1">{I("videocam", True, 18, "#2563eb")}{c}'
+                 f'<span class="grow"></span>{st("Online", "#079455")}</div><div style="font-size:13px;font-weight:500">{n}</div><div class="t2">{pos}</div><div class="t2">{spec} · RTSP</div></div>'
+                 for c, n, pos, spec, _, sel in cams)
+    cl += (f'<div class="camcard empty"><div class="t1">{I("videocam_off", False, 18, "#94a3b8")}CAM-04<span class="grow"></span><span class="mut" style="font-size:12px;font-weight:500">slot ke-4 (RAB)</span></div>'
+           f'<div class="t2">Belum dikonfigurasi · posisi ditentukan saat site survey</div>{btn("Tambah kamera", "add", sm=True)}</div>')
+    left = card("Kamera · Daan Mogot 1", f'<div class="col" style="gap:10px">{cl}</div>', icon="photo_camera", sub="3/4 aktif", style="height:100%")
+    tw = 760
+    o = meta("dm1_cam3")
+    k = _k(tw)
+    (ax, ay), (bx, by) = o["count_line"]
+    gate = o["gate"]
+    ed = [poly(o["apron"], BLUE_C, k, "rgba(37,99,235,.14)"),
+          tag(o["apron"][3][0], o["apron"][3][1], "Zona muat", BLUE_C, k, up=False, size=12),
+          poly([(x, min(max(y, 0), 720)) for x, y in gate], "#64748b", k, "rgba(100,116,139,.28)", f"{6 * k:.0f} {4 * k:.0f}"),
+          tag(gate[3][0] + 10 * k, max(gate[3][1], 0) + 40 * k, "Area abaikan · dalam gudang", "#475569", k, up=False, size=12),
+          f'<line x1="{ax}" y1="{ay}" x2="{bx}" y2="{by}" stroke="{LINE_C}" stroke-width="{4 * k:.1f}"/>',
+          f'<path d="M{(ax + bx) / 2 + 6 * k:.0f},{(ay + by) / 2:.0f} l{-70 * k:.0f},0" stroke="{LINE_C}" stroke-width="{3 * k:.1f}" marker-end="url(#ar)"/>']
+    for x, y in ((ax, ay), (bx, by)):
+        ed.append(f'<rect x="{x - 8 * k:.0f}" y="{y - 8 * k:.0f}" width="{16 * k:.0f}" height="{16 * k:.0f}" fill="#fff" stroke="{LINE_C}" stroke-width="{3 * k:.1f}"/>')
+    for x, y in o["apron"]:
+        ed.append(f'<circle cx="{x}" cy="{y}" r="{6 * k:.0f}" fill="#fff" stroke="{BLUE_C}" stroke-width="{2.5 * k:.1f}"/>')
+    ed.append(tag(min(ax, bx) - 10 * k, min(ay, by) + 30 * k, "Garis hitung · arah masuk truk", LINE_C, k, right=True, up=False))
+    marker = (f'<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">'
+              f'<path d="M0,0 L10,5 L0,10 z" fill="{LINE_C}"/></marker></defs>')
+    ov = f'<svg viewBox="0 0 1280 720" preserveAspectRatio="none">{marker}{"".join(ed)}</svg>'
+    editor = (f'<div class="row" style="gap:10px;margin-bottom:10px">{seg([I("timeline") + "Garis hitung", I("pentagon") + "Zona muat", I("block") + "Area abaikan"], 0)}'
+              f'<span class="grow"></span>{btn("Undo", "undo", sm=True)}{btn("Reset", "restart_alt", sm=True)}</div>'
+              + tile("dm1_cam3", tw, '<span class="rec"></span>CAM-03 · mode edit zona', "snapshot 14:30", "", ov)
+              + f'<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="rule">{I("east")}Arah: masuk pintu belakang</span>'
+              f'<span class="rule">{I("timer")}Min. 8 frame tracking</span><span class="rule">{I("filter_center_focus")}Hitung saat titik tengah palet melewati garis</span></div>')
+    edc = card("Editor zona · CAM-03", editor, icon="draw", right=bd("Kalibrasi 9 Des · Rina K.", "slate", "history"))
+    pw = 760
+    plan_img = (f'<div style="height:252px;overflow:hidden;border-radius:8px;position:relative;background:#9aa0a6">'
+                f'<div style="position:absolute;left:0;top:-92px;width:{pw}px;height:{round(pw * 9 / 16)}px">'
+                f'<img src="../img/dm1_plan.jpg" style="width:100%;height:100%;display:block;filter:saturate(.7) brightness(1.06)">'
+                f'<svg viewBox="0 0 1280 720" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">{plan_overlay(_k(pw) * 0.85)[len("<svg viewBox=" + chr(34) + "0 0 1280 720" + chr(34) + " preserveAspectRatio=" + chr(34) + "none" + chr(34) + ">"):-6]}</svg></div></div>')
+    planc = card("Denah titik loading · tampak atas", plan_img, icon="map", sub="ilustrasi dari scene 3D · utara = kiri", style="flex:1;min-height:0")
+    center = f'<div class="col" style="gap:16px;min-height:0">{edc}{planc}</div>'
+    def fr(a, b, val):
+        return f'<div class="fr"><div>{a}{f"<small>{b}</small>" if b else ""}</div>{val}</div>'
+    rules = (f'<div class="sect">Standar palet</div>'
+             + fr(f'{prod("MK")} 1 L · 12 x 1 L', "strip hijau", '<span class="val">60 <span class="mut" style="font-weight:500">box/palet</span></span>')
+             + fr(f'{prod("MP")} 1 L · 12 x 1 L', "strip merah", '<span class="val">60 <span class="mut" style="font-weight:500">box/palet</span></span>')
+             + f'<div class="sect" style="margin-top:14px">Matching</div>'
+             + fr("Toleransi selisih box", "di atas ini = Selisih", '<span class="val">0</span>')
+             + fr("Fuzzy match plat", "O↔0 · B↔8 · I↔1", '<span class="val">≤ 1 karakter</span>')
+             + fr("Confidence minimum", "di bawahnya → Perlu Verifikasi", '<span class="val">0,85</span>')
+             + fr("Kapasitas truk", "", '<span class="val">12 palet</span>')
+             + fr("Cross-check CAM-02", "susunan akhir di dalam box", tg(True))
+             + f'<div class="sect" style="margin-top:14px">Event recording</div>'
+             + fr("Trigger", "palet < 60 box & semua selisih", '<span class="val">otomatis</span>')
+             + fr("Durasi klip", "5 dtk sebelum + 5 dtk sesudah", '<span class="val">10 dtk</span>')
+             + fr("Kamera", "semua kamera aktif + snapshot", '<span class="val">3 kamera</span>')
+             + f'<div class="sect" style="margin-top:14px">Retensi</div>'
+             + fr("Klip event", "lalu dipindah ke arsip", '<span class="val">12 bulan</span>')
+             + fr("Snapshot & scan SJ", "", '<span class="val">24 bulan</span>')
+             + fr("Backup PostgreSQL", "disk terpisah", '<span class="val">harian 02:00</span>'))
+    right = card("Loading rules", rules, icon="rule", sub="site DM1", style="height:100%", cb_style="padding-top:8px")
+    content = (ph("Kamera & Zona", "Daan Mogot 1 · posisi kamera, garis hitung, zona, dan aturan loading",
+                  btn("Tes koneksi", "lan") + btn("Simpan perubahan", "save", "pri"))
+               + f'<div style="display:grid;grid-template-columns:340px 1fr 410px;gap:16px;flex:1;min-height:0">{left}{center}{right}</div>')
+    return app("cameras", "admin", content)
+
+
+# ------------------------------------------------------------------ 10 owner: servers, cameras, storage, backups, AI model
+def p10_health() -> str:
+    S = [("DM1", "Healthy", [("CAM-01", 27), ("CAM-02", 27), ("CAM-03", 28)], 64, "41 hari", (38, 64, "21/32", 67), "12 ms", "1,1 GB"),
+         ("DM2", "Healthy", [("CAM-01", 28), ("CAM-02", 28), ("CAM-03", 28)], 58, "41 hari", (35, 61, "20/32", 65), "lokal · HQ", "1,2 GB"),
+         ("SMG", "Degraded", [("CAM-01", 26), ("CAM-02", 25), ("CAM-03", 18)], 31, "18 hari", (44, 71, "22/32", 74), "38 ms", "0,6 GB")]
+    cards = []
+    for code, state, fps, gb, up, (cpu, gpu, ram, temp), sync, bk in S:
+        name, col = SITES[code]
+        chip = (f'<span class="chip ok" style="height:26px"><span class="dot"></span>{state}</span>' if state == "Healthy"
+                else f'<span class="chip warn" style="height:26px">{I("warning", True, 15)}{state}</span>')
+        g = (f'<div class="gauge"><div><small>CPU</small><b>{cpu}%</b></div><div><small>GPU</small><b>{gpu}%</b></div>'
+             f'<div><small>RAM</small><b>{ram}</b> <small style="display:inline">GB</small></div><div><small>Suhu GPU</small><b>{temp}°C</b></div></div>')
+        bars = "".join(f'<div class="fps"><span class="sec">{c}</span><span><i style="width:{100 * f / 30:.0f}%;background:{"#dc2626" if f < 20 else "#16a34a"}"></i></span>'
+                       f'<b class="tn" style="text-align:right;color:{"#b42318" if f < 20 else "inherit"}">{f} fps</b></div>' for c, f in fps)
+        bars += '<div class="fps"><span class="mut">CAM-04</span><span class="mut" style="font-size:12px">belum dikonfigurasi</span><span></span></div>'
+        stor = (f'<div class="row" style="font-size:12.5px"><span class="sec">Storage</span><span class="grow"></span><b class="tn">{gb} GB</b><span class="mut">/ 1 TB</span></div>'
+                f'<div class="prog" style="margin:5px 0 3px"><i style="width:{gb / 10:.1f}%;background:{col}"></i></div>'
+                f'<div class="mut" style="font-size:11.5px">klip event H.265 + snapshot · proyeksi 12 bulan ±{round(gb / 38 * 365, -1):.0f} GB</div>')
+        kv = (f'<div class="kv" style="grid-template-columns:110px 1fr;row-gap:5px;font-size:12.5px"><span>PC server</span><span>uptime {up} · TensorRT</span>'
+              f'<span>Backup 02:00</span><span>{st("OK", "#079455")} · {bk}</span><span>Sync ke HQ</span><span>{sync}</span></div>')
+        body = f'{g}<div class="sect" style="margin:12px 0 4px">Kecepatan analisa per kamera · target 20–30 fps</div>{bars}<div style="margin-top:10px">{stor}</div><div style="margin-top:10px">{kv}</div>'
+        cards.append(f'<div class="card"><div class="ch"><span class="sw" style="background:{col};width:12px;height:12px"></span><h3>{name}</h3><span class="sub">{code}</span>'
+                     f'<div class="r">{chip}</div></div><div class="cb">{body}</div></div>')
+    days = ["5", "6", "7", "8", "9", "10", "11"]
+    ok = f'<span class="d" style="background:#16a34a">{I("check", False, 15)}</span>'
+    dots = '<div class="dots"><span></span>' + "".join(f'<span class="mut" style="text-align:center">{d} Des</span>' for d in days) + "</div>"
+    for code in SITES:
+        dots += f'<div class="dots" style="margin-top:6px"><span>{sitecode(code)}</span>{ok * 7}</div>'
+    dots += (f'<div class="kv" style="grid-template-columns:150px 1fr;row-gap:6px;font-size:12.5px;margin-top:12px"><span>Lokasi backup</span><span>disk terpisah di tiap PC server</span>'
+             f'<span>Uji restore terakhir</span><span>{st("Berhasil", "#079455")} · 1 Des 2026 · DM1</span><span>Database</span><span>PostgreSQL lokal · 3 site</span>'
+             f'<span>Storage total</span><span>153 GB dari 3 TB · klip event hari ini 5</span><span>Retensi klip</span><span>12 bulan, lalu dipindah ke arsip</span></div>')
+    bk = card("Backup PostgreSQL · 7 hari", dots, icon="backup")
+    models = [("Deteksi & klasifikasi box", "RF-DETR fine-tuned v1.2", "TensorRT FP16"), ("Tracking forklift & palet", "ByteTrack", ""),
+              ("ANPR", "plate detector + PaddleOCR v1.1", ""), ("OCR surat jalan", "PaddleOCR lokal", "")]
+    ml = "".join(f'<div class="fr"><div>{a}<small>{b}{" · " + c if c else ""}</small></div></div>' for a, b, c in models)
+    ev = [("Klasifikasi produk", "99,4%"), ("Counting box", "99,1%"), ("ANPR", "98,2%"), ("OCR surat jalan", "97,6%")]
+    evt = "".join(f'<div class="fr"><span>{a}</span><b class="tn">{b}</b></div>' for a, b in ev)
+    mod = card("Model AI & akurasi", f'{ml}<div class="sect" style="margin:12px 0 2px">Evaluasi bulanan · Nov 2026 · bersama checker client</div>{evt}'
+               f'<div class="mut" style="font-size:12px;margin-top:6px">Retraining terakhir 28 Nov 2026 · evaluasi berikutnya minggu ke-4 Des</div>', icon="model_training")
+    tk = [("SMG CAM-03 fps turun ke 18", "dibuat otomatis 13:05 · respon ≤ 2×24 jam kerja", "Open", "#dc2626"),
+          ("Retraining model v1.2 (Nov)", "data event Okt–Nov · 3 site", "Selesai", "#079455"),
+          ("Uji restore backup bulanan", "1 Des 2026 · DM1", "Selesai", "#079455"),
+          ("Evaluasi akurasi Nov", "27 Nov 2026 · bersama checker", "Selesai", "#079455")]
+    tks = "".join(f'<div class="exrow"><span class="it {"red" if s_ == "Open" else "green"}">{I("support_agent" if s_ == "Open" else "task_alt", True)}</span>'
+                  f'<div class="grow"><div class="t1">{a}</div><div class="t2">{b}</div></div>{st(s_, c)}</div>' for a, b, s_, c in tk)
+    cov = [("Monitoring sistem harian", "server, 4 kamera/site, fps, storage"), ("Retraining model", "maks. 1x per bulan"), ("Manage dashboard & database", "backup dicek, uji restore"),
+           ("Fixing & debugging", "respon ≤ 2×24 jam hari kerja"), ("Visit on-site", "bila tidak bisa remote")]
+    tks += '<div class="sect" style="margin:12px 0 4px">Cakupan layanan (RAB · Paket Hemat)</div>' + "".join(
+        f'<div class="row" style="gap:8px;font-size:12.5px;padding:3px 0">{I("check", False, 16, "#079455")}<b style="font-weight:600">{a}</b><span class="mut">· {b}</span></div>' for a, b in cov)
+    tkc = card("Managed AI Service", tks, icon="support_agent", sub="monitoring remote harian")
+    content = (ph("System Health", "Server, kamera, storage, backup, dan model AI di 3 site · dipantau remote harian oleh Managed AI Service",
+                  f'<span class="chip">{I("verified", True, 16, "#079455")}Managed AI Service aktif · 12 bulan</span>' + btn("Buka tiket support", "support_agent", "pri"))
+               + f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:none">{"".join(cards)}</div>'
+               + f'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;flex:1;min-height:0">{bk}{mod}{tkc}</div>')
+    return app("health", "owner", content)
+
+
+# ------------------------------------------------------------------ Telegram
+def tg_alert_media(w: int = 316) -> str:
+    big = f'<div class="big"><img src="../img/ex_cam3.jpg">{ov_side("ex_cam3", w * 1.15, 3, "MK", "57/60", short=True, line_label=False)}</div>'
+    sm = "".join(f'<div class="sm"><img src="../img/{n}.jpg"></div>' for n in ("ex_cam2", "ex_cam1"))
+    return f'<div class="alb">{big}{sm}</div>'
+
+
+def tg_exception_msg() -> str:
+    cap = ("🚨 <b>EXCEPTION · Palet kurang box</b>\n"
+           "📍 Daan Mogot 1 · Dock 01\n🚚 <b>B 9418 UQT</b> · SJ/DM1/2612/0153\n"
+           "📦 P3 Minyakita · <b>57/60 (−3 box)</b>\n🕑 11 Des 2026 13:58:41\n👤 PIC: Rina Kusuma (Admin DM1)\n#EX_1211_014")
+    return (f'<div class="bub media">{tg_alert_media()}<div class="cap">{cap}<span class="tm">13:58</span></div></div>'
+            f'<div class="ik"><span>🔎 Buka di dashboard</span><span>🎬 Klip 10 dtk</span><span class="w">✅ Tandai sudah dilihat</span></div>')
+
+
+def phone(title_sub: str, msgs: str) -> str:
+    return (f'<div class="phone"><div class="screen"><div class="notch"></div><div class="sbar"><span>14:32</span><span>{I("signal_cellular_alt", True, 16)}{I("wifi", True, 16)}{I("battery_full", True, 16)}</span></div>'
+            f'<div class="tgh">{I("arrow_back", False, 22, "#3a8ee6")}<span class="ava">{I("smart_toy", True, 22)}</span><div class="grow"><b>Loading Monitor Bot</b><small>{title_sub}</small></div>'
+            f'{I("more_vert", False, 22, "#8a96a3")}</div><div class="tgbg">{msgs}</div>'
+            f'<div class="tgin"><span class="menu">{I("menu", False, 15)}Menu</span><span class="grow">Pesan</span>{I("attach_file", False, 22)}{I("mic", False, 22)}</div></div></div>')
+
+
+def p11_telegram_settings() -> str:
+    bot = (f'<div class="row" style="gap:12px"><span class="it blue" style="width:44px;height:44px;border-radius:50%">{I("smart_toy", True, 24)}</span>'
+           f'<div class="grow"><b style="font-size:15px">Loading Monitor Bot</b><div class="mut" style="font-size:12.5px">@nama_bot_client (contoh) · dijalankan dari server HQ DM2</div></div>'
+           f'<span class="chip ok"><span class="dot"></span>Terhubung · uji kirim 14:20</span></div>')
+    rec = [("Hendra Wijaya", "chat pribadi · Owner", "Semua notifikasi", True), ("Grup “Loading HQ”", "Owner + 3 admin site", "Laporan harian & system alert", True)]
+    rr = "".join(f'<div class="fr"><div class="row" style="gap:10px">{avatar(n.replace("Grup “", "").replace("”", ""), 30)}<div><b style="font-weight:600">{n}</b><small>{d}</small></div></div>'
+                 f'<div class="row" style="gap:12px"><span class="sec" style="font-size:12.5px">{w}</span>{tg(on)}</div></div>' for n, d, w, on in rec)
+    botc = card("Bot & penerima", f'{bot}<div style="margin-top:10px">{rr}</div>', icon="smart_toy", right=btn("Tambah penerima", "person_add", sm=True))
+    rules = [("Palet kurang box", "segera", "3 snapshot + link klip 10 dtk", "High", True),
+             ("Produk tidak sesuai SJ", "segera", "snapshot + ringkasan matching", "High", True),
+             ("Qty / plat tidak cocok SJ", "segera", "snapshot ANPR + foto SJ", "Medium", True),
+             ("Confidence rendah · perlu verifikasi", "ringkas per jam", "snapshot", "Low", True),
+             ("Exception di-resolve", "segera", "resolusi + catatan", "—", True),
+             ("Laporan harian", "18:00 hari kerja", "Excel + PDF", "—", True),
+             ("Rekap mingguan", "Senin 07:30", "PDF", "—", True),
+             ("System alert", "segera", "kamera offline · fps < 20 · storage > 80% · backup gagal", "—", True),
+             ("Sesi selesai & Sesuai", "—", "—", "—", False)]
+    rt = "".join(f'<tr style="{"" if on else "opacity:.5"}"><td><b style="font-weight:600">{a}</b></td><td class="sec">{b}</td><td class="sec" style="max-width:330px"><div class="ell">{c}</div></td>'
+                 f'<td>{sev(d) if d in SEV else "<span class=" + chr(34) + "mut" + chr(34) + ">—</span>"}</td><td>{tg(on)}</td></tr>' for a, b, c, d, on in rules)
+    rtab = f'<table class="tbl cp"><tr><th>Event</th><th>Kirim</th><th>Lampiran</th><th>Severity</th><th>Aktif</th></tr>{rt}</table>'
+    extra = (f'<div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap"><span class="rule">{I("bedtime")}Jam tenang 22:00–05:00 · kecuali High</span>'
+             f'<span class="rule">{I("warehouse")}Site: semua</span><span class="rule">{I("link")}Link dashboard via VPN HQ</span></div>')
+    rulc = card("Aturan notifikasi", rtab + extra, icon="tune", style="flex:1;min-height:0", cb_style="padding:6px 10px 14px")
+    note = (f'<div class="banner amber" style="flex:none">{I("info", True, 20)}<div><b>Di luar RAB:</b> RAB mencakup notifikasi di dashboard. Telegram butuh akses internet '
+            f'dari server HQ ke api.telegram.org. Video tetap di server lokal; yang dikirim hanya snapshot terkompres, ringkasan, dan file laporan.</div></div>')
+    left = f'<div class="col" style="gap:16px;min-height:0">{botc}{rulc}{note}</div>'
+    prev = (f'<div class="tgbg" style="border-radius:10px;justify-content:flex-start;padding:12px">'
+            f'<span class="daysep">Hari ini</span>{tg_exception_msg()}</div>')
+    right = card("Preview pesan", prev, icon="preview", sub="exception · High", style="height:100%", cb_style="display:flex;flex-direction:column;flex:1")
+    content = (ph("Notifikasi Telegram", "Alert exception dengan snapshot, laporan harian, dan system alert langsung ke Telegram owner",
+                  btn("Kirim pesan uji", "send") + btn("Simpan", "save", "pri"))
+               + f'<div style="display:grid;grid-template-columns:1fr 420px;gap:16px;flex:1;min-height:0">{left}{right}</div>')
+    return app("notif", "owner", content)
+
+
+def p12_telegram() -> str:
+    p1 = phone("bot · Owner HQ", '<span class="daysep">Jumat, 11 Des</span>'
+               '<div class="bub">✅ <b>RESOLVED · EX-1211-006</b>\nDaan Mogot 2 · B 9310 PKD\nP5 Merah Putih 58/60 → selisih diterima\n“2 box rusak, retur ke gudang” · Dewi Lestari<span class="tm">13:40</span></div>'
+               + tg_exception_msg())
+    rep = ("📊 <b>LAPORAN HARIAN LOADING</b>\nKamis, 10 Des 2026 · 3 site\n\n🚚 Truk: <b>27</b> (selesai 27)\n📦 Palet: 196 · box AI 11.757 / SJ 11.760 (−3)\n"
+           "✅ Match rate: <b>92,6%</b> (25/27)\n\n<b>Per site</b>\n• DM1 · 9 truk · 8 Sesuai\n• DM2 · 11 truk · 10 Sesuai\n• SMG · 7 truk · 7 Sesuai\n\n"
+           "🟢 Minyakita 7.380 · 🔴 Merah Putih 4.377\n⚠️ Exception: 3 (semua resolved)\n🖥️ Sistem: 9/9 kamera aktif · backup OK")
+    p2 = phone("bot · Owner HQ", '<span class="daysep">Kamis, 10 Des</span>'
+               f'<div class="bub">{rep}<span class="tm">18:00</span></div>'
+               f'<div class="bub"><div class="docb"><span class="fi" style="background:#15803d">XLS</span><div><b>Laporan_Harian_2026-12-10.xlsx</b><small>64 KB · 5 sheet</small></div></div><span class="tm">18:00</span></div>'
+               f'<div class="bub"><div class="docb"><span class="fi" style="background:#b42318">PDF</span><div><b>Laporan_Harian_2026-12-10.pdf</b><small>212 KB · 4 halaman</small></div></div><span class="tm">18:00</span></div>'
+               '<div class="ik"><span class="w">📈 Buka dashboard Reports</span></div>')
+    sys_ = ("⚠️ <b>SYSTEM ALERT · Semarang</b>\nCAM-03 (samping kiri) <b>18 fps</b> · di bawah target 20 fps\nCounting tetap jalan, risiko frame terlewat\n"
+            "🛠️ Tiket Managed AI Service dibuat otomatis\n(respon ≤ 2×24 jam kerja)")
+    ver = ("🟠 <b>PERLU VERIFIKASI · Semarang</b>\n🚚 H 1834 OP · SJ/SMG/2612/0087\nP3 klasifikasi <b>0,71</b> (< 0,85) · strip produk tertutup wrap\nMohon cek visual oleh admin site")
+    p3 = phone("bot · Owner HQ", '<span class="daysep">Jumat, 11 Des</span>'
+               '<div class="bub">💾 <b>Backup harian OK</b>\nDM1 1,1 GB · DM2 1,2 GB · SMG 0,6 GB<span class="tm">02:04</span></div>'
+               f'<div class="bub">{sys_}<span class="tm">13:05</span></div><div class="ik"><span class="w">🩺 Buka System Health</span></div>'
+               f'<div class="bub media"><div class="alb"><div class="big" style="height:150px"><img src="../img/smg_cam3.jpg" style="object-position:70% 40%"></div></div>'
+               f'<div class="cap">{ver}<span class="tm">14:11</span></div></div><div class="ik"><span>🔎 Buka di dashboard</span><span>👤 Ke Yusuf H.</span></div>')
+    caps = [("1", "Alert exception + snapshot", "Begitu matching engine menemukan selisih: album 3 kamera dengan kotak deteksi, detail palet, dan tombol ke dashboard & klip 10 dtk."),
+            ("2", "Laporan harian 18:00", "Ringkasan 3 site di badan pesan, file Excel & PDF terlampir. Sama dengan menu Reports → Export."),
+            ("3", "System alert & verifikasi", "Kesehatan sistem (fps, kamera, storage, backup) dan kasus confidence rendah yang perlu dicek manusia.")]
+    cols = "".join(f'<div class="col" style="align-items:center;gap:18px">{ph_}<div style="width:380px"><div class="row" style="gap:10px">'
+                   f'<span class="it blue" style="width:28px;height:28px;font-weight:700;font-size:14px">{n}</span><b style="font-size:16px">{t}</b></div>'
+                   f'<p class="sec" style="margin-top:6px;font-size:13.5px">{d}</p></div></div>' for ph_, (n, t, d) in zip((p1, p2, p3), caps))
+    body = (f'<div class="slide" style="background:linear-gradient(180deg,#f3f6fb,#fff)"><div><div class="eyebrow">Mockup notifikasi Telegram · Owner HQ Daan Mogot 2</div>'
+            f'<h1>Snapshot exception & laporan harian langsung ke HP owner</h1></div>'
+            f'<div style="display:flex;justify-content:center;gap:70px;flex:1;min-height:0;align-items:flex-start">{cols}</div></div><div class="wm">{WM} · Telegram: tambahan di luar RAB</div>')
+    return doc(body, ".slide{gap:22px;padding:34px 60px 26px}.phone{height:770px}")
+
+
+# ------------------------------------------------------------------ 00 the feature map: who needs what, and where the RAB lands
+def p00_feature_map() -> str:
+    RAB = [("F01", "Live monitoring 4 kamera · 20–30 fps", "02"), ("F02", "Klasifikasi Minyakita / Merah Putih", "02 03"),
+           ("F03", "Counting box per palet · standar 60", "02 03 09"), ("F04", "Alert & rekam event 10 dtk + snapshot", "04 05"),
+           ("F05", "ANPR plat nomor", "02 03"), ("F06", "Input surat jalan + OCR", "03"), ("F07", "Matching engine SJ · ANPR · counting", "03 06"),
+           ("F08", "Daftar exception", "04 05"), ("F09", "Riwayat · playback · download", "06"), ("F10", "Laporan harian · export Excel", "07"),
+           ("F11", "User management · admin & operator", "08"), ("F12", "Database lokal PostgreSQL · backup harian", "10")]
+    OWN = [("space_dashboard", "Multi-Site Overview", "KPI harian 3 site: truk, palet, box, match rate, exception", "F07 F10", True),
+           ("videocam", "Live Monitoring semua site", "12 slot kamera dengan overlay AI, pilih site", "F01–F05", False),
+           ("report", "Exceptions & approval", "selisih semua site, klip 10 dtk + snapshot, approve resolusi", "F04 F08", False),
+           ("history", "Riwayat & playback", "cari plat / tanggal / no. SJ, putar klip, download bukti", "F09", False),
+           ("bar_chart", "Reports & export", "laporan harian per site, Excel & PDF, jadwal otomatis", "F10", False),
+           ("send", "Notifikasi Telegram", "alert + snapshot, laporan 18:00, system alert", "tambahan", True),
+           ("group", "Users & roles", "akun admin & operator di 3 site", "F11", False),
+           ("monitor_heart", "System health", "server, fps, storage, backup, akurasi model", "F12 · MS", False)]
+    FLD = [("videocam", "Live monitoring dock", "4 kamera site, counter palet realtime, event feed", "F01–F05", "Operator · Admin"),
+           ("local_shipping", "Loading session", "sesi terbuka otomatis dari ANPR, progres P1–P12", "F03 F05", "Operator · Admin"),
+           ("upload_file", "Upload surat jalan + OCR", "foto/PDF dari HP, cek hasil OCR", "F06", "Operator · Admin"),
+           ("compare_arrows", "Matching engine", "SJ vs ANPR vs counting → Sesuai / Selisih", "F07", "Admin"),
+           ("task_alt", "Resolve exception", "review klip & snapshot, pilih resolusi, catatan", "F04 F08", "Admin"),
+           ("tune", "Kamera, zona & loading rules", "garis hitung, zona, 60 box/palet, threshold", "F02 F03", "Admin"),
+           ("history", "Riwayat & laporan site", "riwayat & laporan site sendiri, export Excel", "F09 F10", "Admin"),
+           ("group", "Operator site", "tambah / nonaktifkan operator", "F11", "Admin")]
+    def item(icon, t, d, codes, extra):
+        add = codes == "tambahan"
+        return (f'<div class="row" style="gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--hair)">'
+                f'<span class="it {"amber" if add else "blue"}">{I(icon, True)}</span><div class="grow"><div style="font-weight:600;font-size:14.5px">{t}'
+                f'<span class="code{" add" if add else ""}">{codes}</span>{"<span class=" + chr(34) + "code add" + chr(34) + ">multi-site · tambahan</span>" if extra is True and not add else ""}</div>'
+                f'<div class="sec" style="font-size:13px">{d}{" · <b>" + extra + "</b>" if isinstance(extra, str) else ""}</div></div></div>')
+    own = "".join(item(*x) for x in OWN)
+    fld = "".join(item(*x) for x in FLD)
+    def box(t, s_, col, w, h=None):
+        return (f'<div style="border:1.5px solid {col};border-radius:12px;background:#fff;padding:10px 12px;width:{w}px;{f"height:{h}px;" if h else ""}box-sizing:border-box">'
+                f'<b style="font-size:14px;color:{col}">{t}</b><div class="sec" style="font-size:12px;margin-top:3px;line-height:1.4">{s_}</div></div>')
+    sites = "".join(box(f"{SITES[c][0]}", f"{c} · 4 slot kamera<br>PC server AI · DB lokal<br>web: admin & operator", SITE_COL[c], 168, 104) for c in SITES)
+    hq_sub = ('dashboard multi-site untuk owner · agregasi 3 site · bot Telegram<br>'
+              '<span class="code add" style="margin:5px 0 0">tambahan: sinkron antar-site via VPN</span>')
+    dia = (f'<div style="position:relative;height:430px;width:530px">'
+           f'<div style="display:flex;gap:13px">{sites}</div>'
+           f'<svg width="530" height="430" style="position:absolute;left:0;top:0;overflow:visible">'
+           f'<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#64748b"/></marker></defs>'
+           f'<path d="M84,106 C84,140 180,150 222,176" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#m)"/>'
+           f'<path d="M265,106 L265,174" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#m)"/>'
+           f'<path d="M446,106 C446,140 350,150 308,176" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#m)"/>'
+           f'<path d="M200,276 C170,300 140,312 126,326" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#m)"/>'
+           f'<path d="M330,276 C360,300 390,312 404,326" stroke="#64748b" stroke-width="2" fill="none" marker-end="url(#m)"/></svg>'
+           f'<div style="position:absolute;left:274px;top:128px;font-size:11px;color:#64748b">sesi · exception · laporan</div>'
+           f'<div style="position:absolute;left:40px;top:180px">{box("HQ · Daan Mogot 2", hq_sub, "#7c3aed", 450, 94)}</div>'
+           f'<div style="position:absolute;left:0;top:330px;display:flex;gap:30px">{box("Owner · web", "Overview, Exceptions, Riwayat,<br>Reports, Users, System Health", "#0f172a", 250, 80)}'
+           f'{box("Owner · Telegram", "alert + snapshot · laporan 18:00<br>system alert", "#c2410c", 250, 80)}</div></div>')
+    flow = [("badge", "ANPR baca plat", "CAM-01 · truk datang", "Sistem", "F05"),
+            ("local_shipping", "Sesi loading dibuka", "otomatis per truk", "Sistem", "F03"),
+            ("upload_file", "Upload SJ + OCR", "foto HP · verifikasi", "Operator", "F06"),
+            ("pallet", "Hitung & kenali palet", "CAM-03 + cek CAM-02", "Sistem", "F02 F03"),
+            ("compare_arrows", "Matching", "SJ · ANPR · counting", "Sistem", "F07"),
+            ("report", "Selisih → exception", "klip 10 dtk + snapshot", "Sistem", "F04 F08"),
+            ("task_alt", "Resolve", "review klip, pilih resolusi", "Admin", "F08"),
+            ("summarize", "Laporan & Telegram", "harian 18:00 · export Excel", "Owner", "F10")]
+    who = {"Sistem": "slate", "Operator": "cyan", "Admin": "blue", "Owner": "violet"}
+    fl = []
+    for i, (ic, t, d, w, c) in enumerate(flow):
+        fl.append(f'<div style="flex:1;min-width:0;border:1px solid var(--border);border-radius:11px;background:#fff;padding:10px 11px">'
+                  f'<div class="row" style="gap:8px"><span class="it blue" style="width:28px;height:28px">{I(ic, True, 17)}</span><span class="mut tn" style="font-size:12px;font-weight:700">{i + 1}</span>'
+                  f'<span class="grow"></span>{bd(w, who[w])}</div><div style="font-weight:600;font-size:13.5px;margin-top:7px">{t}</div>'
+                  f'<div class="mut" style="font-size:12px">{d}</div><span class="code" style="margin:6px 0 0">{c}</span></div>')
+        if i < len(flow) - 1:
+            fl.append(I("chevron_right", False, 20, "#94a3b8"))
+    flow_html = f'<div><div class="row" style="margin-bottom:8px;gap:10px"><b style="font-size:14px">Alur kerja per truk</b><span class="sec" style="font-size:12.5px">dari truk datang sampai laporan owner</span></div><div class="row" style="gap:6px;align-items:center">{"".join(fl)}</div></div>'
+    cov = "".join(f'<div style="border:1px solid var(--border);border-radius:9px;padding:7px 9px;background:#fff"><div class="row" style="gap:6px">'
+                  f'<span class="code" style="margin:0">{c}</span><span class="mut" style="font-size:11px;margin-left:auto">hal. {pg}</span></div>'
+                  f'<div style="font-size:12px;margin-top:4px;line-height:1.3">{t}</div></div>' for c, t, pg in RAB)
+    body = (f'<div class="slide" style="gap:16px"><div><div class="eyebrow">Peta fitur · RAB Software CV Monitoring Loading Palet (Paket Hemat)</div>'
+            f'<h1>Owner memantau 3 site dari HQ Daan Mogot 2, tim lapangan bekerja di tiap site</h1>'
+            f'<p class="lead">3 titik loading (Daan Mogot 1, Daan Mogot 2, Semarang) masing-masing punya kamera, PC server AI, dan database lokal. Data sesi, exception, dan laporan '
+            f'disinkron ke HQ di Daan Mogot 2: owner melihat semua lewat web dan Telegram, admin & operator bekerja di site masing-masing.</p></div>'
+            f'<div style="display:grid;grid-template-columns:530px 1fr 1fr;gap:34px;flex:none">{dia}'
+            f'<div><div class="row" style="gap:8px;margin-bottom:4px">{bd("OWNER · HQ", "violet", "shield_person")}<span class="sec" style="font-size:13px">yang dibutuhkan owner</span></div>{own}</div>'
+            f'<div><div class="row" style="gap:8px;margin-bottom:4px">{bd("LAPANGAN · ADMIN & OPERATOR", "blue", "engineering")}<span class="sec" style="font-size:13px">yang dibutuhkan site</span></div>{fld}</div></div>'
+            + flow_html +
+            f'<div style="margin-top:auto"><div class="row" style="margin-bottom:8px;gap:10px"><b style="font-size:14px">Cakupan 12 fitur RAB di mockup</b><span class="code add" style="margin:0">tambahan</span>'
+            f'<span class="sec" style="font-size:12.5px">= di luar RAB: role Owner & dashboard multi-site, sinkron antar-site, notifikasi Telegram · MS = Managed AI Service (hal. 10)</span></div>'
+            f'<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:8px">{cov}</div></div></div><div class="wm">{WM}</div>')
+    return doc(body)
+
+
 # ------------------------------------------------------------------ build
 def fetch_icons() -> None:
     """Material Symbols Rounded, only the glyphs the pages use (Apache 2.0), from Google Fonts."""
@@ -1206,6 +1655,7 @@ def fetch_icons() -> None:
 
 
 PAGES = [
+    ("00_peta_fitur", p00_feature_map),
     ("01_owner_overview", p01_overview),
     ("02_live_monitoring", p02_live),
     ("03_loading_session", p03_session),
@@ -1213,6 +1663,11 @@ PAGES = [
     ("05_exception_detail", p05_exception),
     ("06_riwayat_loading", p06_history),
     ("07_reports", p07_reports),
+    ("08_users_roles", p08_users),
+    ("09_kamera_zona", p09_cameras),
+    ("10_system_health", p10_health),
+    ("11_notifikasi_telegram", p11_telegram_settings),
+    ("12_telegram_owner", p12_telegram),
 ]
 
 
